@@ -1,0 +1,12 @@
+# 验收截图索引（全部来自实机运行）
+- 1_house_garden_panorama.png 房屋与庭院全景（建造模式）
+- 2_tree_shade_courtyard.png 树荫下人眼高度庭院视角
+- 3_kitchen_sink_window.png 正对窗户与水槽的厨房视角
+- 3_morning_light.png / 4_kitchen_side_morning.png 清晨侧面自然光
+- 4_courtyard_to_window.png 庭院望厨房窗
+- 5_bedroom_curtains.png 卧室布料被褥与立柜
+- 6_dusk_livingroom.png 黄昏客厅（光照预设 dusk）
+- 7_furniture_closeup.png 餐桌材质近景
+- 8_roam_mode.png 漫游模式透过厨房窗看室内
+- kitchen_blender_reference.png Blender EEVEE 基准渲染（对照）
+- kitchen_cycles_bench.png Cycles 基准渲染 /tmp/kitchen_cycles_bench.png

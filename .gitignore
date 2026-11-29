@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+
+# 网页完全未引用的两棵超大备用树模型（总计 1.3GB，忽略不影响任何画面）
+public/models/pine_tree_01/
+public/models/fir_tree_01/
