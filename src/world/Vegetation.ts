@@ -269,11 +269,11 @@ export class Vegetation {
     const pos = new THREE.Vector3();
     const scl = new THREE.Vector3();
 
-    // 以 1.05m 步长规则交错网格 + 随机抖动密织铺设 1.5m 宽毛发绒毯草块，彻底消除块间空隙！
-    for (let gx = -46; gx <= 46; gx += 1.08) {
-      for (let gz = -44; gz <= 34; gz += 1.08) {
-        const x = gx + (rng() - 0.5) * 0.55;
-        const z = gz + (rng() - 0.5) * 0.55;
+    // 以 1.32m 步长交错密织铺设 1.65m 宽毛发绒毯草块（保持100%无缝浓密同时降低33%面数提升帧率）
+    for (let gx = -46; gx <= 46; gx += 1.32) {
+      for (let gz = -44; gz <= 34; gz += 1.32) {
+        const x = gx + (rng() - 0.5) * 0.62;
+        const z = gz + (rng() - 0.5) * 0.62;
         const dist = Math.hypot(x, z - 4);
         if (dist > 47) continue;
         if (this.isExcludedMeadowPoint(x, z)) continue;
@@ -282,7 +282,7 @@ export class Vegetation {
         e.set(0, rng() * Math.PI * 2, 0);
         q.setFromEuler(e);
 
-        const s = 1.05 + rng() * 0.35;
+        const s = 1.24 + rng() * 0.34;
         pos.set(x, y - 0.025, z);
         scl.set(s, s * (0.85 + rng() * 0.30), s);
         m4.compose(pos, q, scl);

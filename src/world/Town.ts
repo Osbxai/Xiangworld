@@ -46,6 +46,8 @@ export class Town {
 
     // 重庆山城式上下山路石阶、半山横街与山顶观海台
     this.buildHillsideTerracesAndStairs();
+    // 欧式小镇灵魂美化：山顶石砌钟楼、半山花藤拱门、街巷爱迪生暖金串灯、临街鲜花市集与露天咖啡座
+    this.buildTownLandmarksAndStreetLife();
 
     const benches: Array<[number, number, number]> = [
       [-4.4, 22.2, 0.72],
@@ -330,6 +332,228 @@ export class Town {
     }
     this.buildBench(cx - 3.6, cz + 0.6, 0);
     this.buildBench(cx + 3.6, cz + 0.6, 0);
+  }
+
+  /** 欧式小镇全面美化：山顶石砌钟楼地标 + 半山石砌花藤拱门 + 街巷暖金串灯 + 鲜花果蔬集市摊 + 露天咖啡座 */
+  private buildTownLandmarksAndStreetLife() {
+    this.buildClockTower(0, -47.0);
+    this.buildStoneArchway(-14.5, -9.8);
+    this.buildStoneArchway(14.5, -9.8);
+
+    const stringPairs: Array<[[number, number], [number, number]]> = [
+      [[-26, 22.4], [-15, 22.4]],
+      [[-15, 22.4], [-6.5, 22.6]],
+      [[-6.5, 22.6], [6.5, 22.6]],
+      [[6.5, 22.6], [15, 22.4]],
+      [[15, 22.4], [26, 22.4]],
+      [[-28, -14.5], [-10, -15.5]],
+      [[-10, -15.5], [10, -15.5]],
+      [[10, -15.5], [28, -14.5]],
+    ];
+    for (const [a, b] of stringPairs) {
+      this.buildFestoonLights(a[0], a[1], b[0], b[1]);
+    }
+
+    this.buildMarketStall(-11.8, 21.8, 0.14, 0xb66054, 'flowers');
+    this.buildMarketStall(11.8, 21.8, -0.14, 0x4b7488, 'produce');
+
+    const plazaPots: Array<[string, number, number, number, number]> = [
+      ['planter_pot_clay', -6.3, 21.6, 0.2, 1.05],
+      ['planter_pot_clay', 6.3, 21.6, -0.3, 1.05],
+      ['planter_pot_clay', -6.3, 28.4, 0.5, 1.05],
+      ['planter_pot_clay', 6.3, 28.4, -0.4, 1.05],
+      ['potted_plant_02', -5.4, 21.2, 0.1, 1.0],
+      ['potted_plant_04', 5.4, 21.2, 0.6, 1.0],
+      ['outdoor_table_chair_set_01', -18.5, 20.5, 0.28, 0.96],
+      ['outdoor_table_chair_set_01', 19.2, 20.4, -0.32, 0.96],
+      ['outdoor_table_chair_set_01', -28.5, 27.6, 0.15, 0.96],
+      ['outdoor_table_chair_set_01', -43.5, 21.2, 0.2, 0.96],
+      ['outdoor_table_chair_set_01', 43.2, 21.0, -0.22, 0.96],
+      ['wine_barrel_01', -15.2, 28.2, 0.4, 0.95],
+      ['wooden_crate_01', 15.0, 21.4, 0.3, 0.92],
+      ['potted_plant_01', -14.5, -14.8, 0.3, 1.0],
+      ['potted_plant_02', 14.5, -14.8, -0.2, 1.0],
+    ];
+    for (const [asset, x, z, ry, sc] of plazaPots) {
+      const gy = this.terrain.groundAt(x, z);
+      this.putAsset(this.group, asset, x, z, ry, sc, gy + 0.04);
+    }
+  }
+
+  private buildClockTower(x: number, z: number) {
+    const gy = this.terrain.groundAt(x, z);
+    const t = new THREE.Group();
+    const plaster = this.mats.plaster.clone();
+    plaster.color.setHex(0xf1eadb);
+    const copper = new THREE.MeshStandardMaterial({ color: 0x457066, roughness: 0.46, metalness: 0.52 });
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(5.0, 6.2, 5.0), this.mats.stoneBase);
+    base.position.y = 1.4;
+    base.castShadow = base.receiveShadow = true;
+    t.add(base);
+
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(4.2, 6.4, 4.2), plaster);
+    shaft.position.y = 7.6;
+    shaft.castShadow = shaft.receiveShadow = true;
+    t.add(shaft);
+
+    const cornice = new THREE.Mesh(new THREE.BoxGeometry(4.65, 0.32, 4.65), this.mats.stoneBase);
+    cornice.position.y = 10.9;
+    t.add(cornice);
+
+    const faceMat = new THREE.MeshStandardMaterial({
+      color: 0xfff8e6, emissive: new THREE.Color(0xffd284), emissiveIntensity: 0.65, roughness: 0.3,
+    });
+    this.lampMaterials.push(faceMat);
+    const rimMat = this.mats.brass;
+    const handMat = this.mats.wroughtIron;
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      const cg = new THREE.Group();
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.07, 8, 24), rimMat);
+      const face = new THREE.Mesh(new THREE.CircleGeometry(0.92, 24), faceMat);
+      const h1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.54, 0.03), handMat);
+      h1.position.set(0, 0.22, 0.03);
+      const h2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.72, 0.03), handMat);
+      h2.rotation.z = -1.1;
+      h2.position.set(0.26, 0.12, 0.04);
+      cg.add(rim, face, h1, h2);
+      cg.position.set(Math.sin(a) * 2.14, 9.1, Math.cos(a) * 2.14);
+      cg.rotation.y = a;
+      t.add(cg);
+    }
+
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(3.25, 4.6, 4), copper);
+    spire.rotation.y = Math.PI / 4;
+    spire.position.y = 13.35;
+    spire.castShadow = true;
+    const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.07, 1.4, 8), this.mats.brass);
+    finial.position.y = 16.1;
+    t.add(spire, finial);
+
+    t.position.set(x, gy, z);
+    this.group.add(t);
+    this.colliders.push({ cx: x, cz: z, hw: 2.6, hd: 2.6, rot: 0 });
+  }
+
+  private buildStoneArchway(x: number, z: number) {
+    const gy = this.terrain.groundAt(x, z);
+    const a = new THREE.Group();
+    for (const sx of [-1.55, 1.55]) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 3.0, 0.46), this.mats.stoneBase);
+      pillar.position.set(sx, 1.5, 0);
+      pillar.castShadow = pillar.receiveShadow = true;
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.16, 0.58), this.mats.stoneBase);
+      cap.position.set(sx, 3.06, 0);
+      a.add(pillar, cap);
+    }
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.22, 0.34), this.mats.woodDark);
+    beam.position.set(0, 3.24, 0);
+    beam.castShadow = true;
+    a.add(beam);
+
+    const ivy = this.assets?.instance('ivy');
+    if (ivy) {
+      ivy.position.set(0, 3.2, 0);
+      ivy.scale.setScalar(1.35);
+      a.add(ivy);
+    }
+    const lanternMat = new THREE.MeshStandardMaterial({
+      color: 0xfff2cc, emissive: new THREE.Color(0xffb854), emissiveIntensity: 1.5, roughness: 0.2,
+    });
+    this.lampMaterials.push(lanternMat);
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.22, 6), lanternMat);
+    lamp.position.set(0, 2.86, 0);
+    a.add(lamp);
+
+    a.position.set(x, gy, z);
+    this.group.add(a);
+  }
+
+  private buildFestoonLights(x0: number, z0: number, x1: number, z1: number) {
+    const y0 = this.terrain.groundAt(x0, z0) + 3.55;
+    const y1 = this.terrain.groundAt(x1, z1) + 3.55;
+    const pts: THREE.Vector3[] = [];
+    const bulbMat = new THREE.MeshStandardMaterial({
+      color: 0xfff4d4, emissive: new THREE.Color(0xffbe55), emissiveIntensity: 1.6, roughness: 0.2,
+    });
+    this.lampMaterials.push(bulbMat);
+
+    const segs = 10;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const sag = Math.sin(t * Math.PI) * 0.58;
+      const p = new THREE.Vector3(
+        THREE.MathUtils.lerp(x0, x1, t),
+        THREE.MathUtils.lerp(y0, y1, t) - sag,
+        THREE.MathUtils.lerp(z0, z1, t),
+      );
+      pts.push(p);
+      if (i > 0 && i < segs && i % 2 === 1) {
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), bulbMat);
+        bulb.position.copy(p).add(new THREE.Vector3(0, -0.07, 0));
+        this.group.add(bulb);
+      }
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const wire = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.012, 4, false), this.mats.wroughtIron);
+    this.group.add(wire);
+  }
+
+  private buildMarketStall(x: number, z: number, rotY: number, awningHex: number, kind: 'flowers' | 'produce') {
+    const gy = this.terrain.groundAt(x, z);
+    const m = new THREE.Group();
+
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.88, 1.05), this.mats.wood);
+    counter.position.y = 0.44;
+    counter.castShadow = counter.receiveShadow = true;
+    const top = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.08, 1.18), this.mats.woodDark);
+    top.position.y = 0.91;
+    m.add(counter, top);
+
+    for (const [px, pz] of [[-1.22, -0.46], [1.22, -0.46], [-1.22, 0.46], [1.22, 0.46]]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 2.35, 8), this.mats.woodDark);
+      post.position.set(px, 1.18, pz);
+      post.castShadow = true;
+      m.add(post);
+    }
+
+    const stripes = 7;
+    const awW = 2.95;
+    const sw = awW / stripes;
+    const c1 = new THREE.MeshStandardMaterial({ color: awningHex, roughness: 0.84 });
+    const c2 = new THREE.MeshStandardMaterial({ color: 0xf6efe0, roughness: 0.86 });
+    const awG = new THREE.Group();
+    for (let i = 0; i < stripes; i++) {
+      const st = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.05, 1.55), i % 2 === 0 ? c1 : c2);
+      st.position.set(-awW / 2 + sw * (i + 0.5), 0, 0);
+      st.castShadow = true;
+      awG.add(st);
+    }
+    awG.position.set(0, 2.38, 0.06);
+    awG.rotation.x = 0.22;
+    m.add(awG);
+
+    const colors = kind === 'flowers'
+      ? [0xdf8aa4, 0x9b80cc, 0xf8f2dc, 0xe8a864, 0x7aa466]
+      : [0xe69438, 0xc84836, 0x74a442, 0xe8c448, 0x86549c];
+    for (let i = 0; i < 5; i++) {
+      const bx = -0.96 + i * 0.48;
+      const crate = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.16, 0.55), this.mats.woodDark);
+      crate.position.set(bx, 1.02, 0.04);
+      const goods = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.18, 1),
+        new THREE.MeshStandardMaterial({ color: colors[i], roughness: 0.78 }),
+      );
+      goods.scale.set(1.0, 0.65, 1.2);
+      goods.position.set(bx, 1.14, 0.04);
+      m.add(crate, goods);
+    }
+
+    m.position.set(x, gy, z);
+    m.rotation.y = rotY;
+    this.group.add(m);
+    this.colliders.push({ cx: x, cz: z, hw: 1.4, hd: 0.65, rot: rotY });
   }
 
   private putAsset(g: THREE.Group, name: string, lx: number, lz: number, ry = 0, sc = 1, ly = 0.12) {
@@ -747,15 +971,42 @@ export class Town {
         box.position.set(0, -0.74, 0.14);
         const foliage = new THREE.Mesh(
           new THREE.BoxGeometry(1.04, 0.16, 0.2),
-          new THREE.MeshStandardMaterial({ color: 0x467834, roughness: 0.85 }),
+          new THREE.MeshStandardMaterial({ color: 0x3b7428, roughness: 0.85 }),
         );
         foliage.position.set(0, -0.6, 0.14);
         wg.add(box, foliage);
+        // 窗台花盒点缀浅粉、奶白与淡紫小花簇
+        const bloomCols = [0xf2bfd0, 0xfcf8ec, 0xc0a8e6];
+        for (let bi = 0; bi < 4; bi++) {
+          const bl = new THREE.Mesh(
+            new THREE.SphereGeometry(0.055, 6, 6),
+            new THREE.MeshStandardMaterial({ color: bloomCols[bi % 3], roughness: 0.78 }),
+          );
+          bl.position.set(-0.36 + bi * 0.24, -0.50, 0.16);
+          wg.add(bl);
+        }
       }
       wg.position.set(wx, wy, wz);
       wg.rotation.y = rotY;
       g.add(wg);
     };
+
+    // 每栋邻居家门廊一侧配复古锻铁壁灯与外挑木招牌
+    const porchLampMat = new THREE.MeshStandardMaterial({
+      color: 0xfff0c8, emissive: new THREE.Color(0xffb852), emissiveIntensity: 1.4, roughness: 0.22,
+    });
+    this.lampMaterials.push(porchLampMat);
+    const porchArm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.24), this.mats.wroughtIron);
+    porchArm.position.set(doorW / 2 + 0.34, 2.24, s.d / 2 + 0.12);
+    const porchBulb = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.18, 6), porchLampMat);
+    porchBulb.position.set(doorW / 2 + 0.34, 2.12, s.d / 2 + 0.22);
+    g.add(porchArm, porchBulb);
+
+    const signArm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.72), this.mats.wroughtIron);
+    signArm.position.set(-doorW / 2 - 0.36, 2.58, s.d / 2 + 0.36);
+    const signBoard = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.42, 0.56), this.mats.woodDark);
+    signBoard.position.set(-doorW / 2 - 0.36, 2.32, s.d / 2 + 0.42);
+    g.add(signArm, signBoard);
 
     addDetailedWin(-s.w * 0.31, 1.72, s.d / 2 + 0.02, 0, true);
     addDetailedWin(s.w * 0.31, 1.72, s.d / 2 + 0.02, 0, true);
