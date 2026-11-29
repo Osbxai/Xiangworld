@@ -31,7 +31,7 @@ export class Lighting {
   constructor(private engine: Engine) {
     const s = engine.scene;
 
-    s.fog = new THREE.Fog(0xe0ece4, 88, 290);
+    s.fog = new THREE.Fog(0xd8e8ee, 118, 370);
 
     this.pmrem = new THREE.PMREMGenerator(engine.renderer);
     new RGBELoader().load('assets/env/afternoon_2k.hdr', (tex) => {

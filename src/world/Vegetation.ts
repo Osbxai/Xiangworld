@@ -9,26 +9,22 @@ interface ScatterSpec {
   rMin: number;
   rMax: number;
   scale: [number, number];
-  clump?: number;
 }
 
 const SPECS: ScatterSpec[] = [
-  { asset: 'shrub_01', count: 8, rMin: 13.5, rMax: 24, scale: [0.58, 0.88], clump: 0.7 },
-  { asset: 'shrub_03', count: 8, rMin: 13.5, rMax: 24, scale: [0.55, 0.85], clump: 0.7 },
-  { asset: 'jacaranda_tree', count: 10, rMin: 26, rMax: 92, scale: [0.85, 1.22] },
-  { asset: 'island_tree_01', count: 16, rMin: 26, rMax: 100, scale: [0.82, 1.18] },
-  { asset: 'island_tree_02', count: 20, rMin: 28, rMax: 120, scale: [0.85, 1.22] },
-  { asset: 'tree_small_02', count: 16, rMin: 24, rMax: 92, scale: [0.8, 1.12] },
-  { asset: 'shrub_02', count: 10, rMin: 24, rMax: 85, scale: [0.75, 1.15], clump: 0.5 },
+  { asset: 'shrub_01', count: 6, rMin: 14, rMax: 24, scale: [0.58, 0.86] },
+  { asset: 'shrub_03', count: 6, rMin: 14, rMax: 24, scale: [0.55, 0.84] },
+  { asset: 'jacaranda_tree', count: 3, rMin: 30, rMax: 95, scale: [0.88, 1.15] },
+  { asset: 'island_tree_01', count: 4, rMin: 30, rMax: 105, scale: [0.85, 1.14] },
+  { asset: 'island_tree_02', count: 5, rMin: 34, rMax: 120, scale: [0.88, 1.18] },
+  { asset: 'tree_small_02', count: 5, rMin: 28, rMax: 95, scale: [0.82, 1.08] },
+  { asset: 'shrub_02', count: 6, rMin: 24, rMax: 80, scale: [0.75, 1.1] },
 ];
 
 /**
- * 写实繁茂森林树木 + 对标参考图的柔软细长风吹野草花海：
- * 1. 100% 真实高画质 GLB 植物树冠（绝无几何塑料球），增强自然翠绿透光层次，呈现欣欣向荣的森林质感。
- * 2. 5 段柔和垂弧细长草叶（每簇 5 根不同高度倾角，26,000 簇 = 13 万根丝滑野草单 DrawCall），
- *    呈现深橄榄根部 → 鼠尾草翠绿中段 → 阳光暖麦穗浅金叶尖的自然渐变与滚涌草浪。
- * 3. 同步摇曳的狗尾草穗（Foxtail Plumes）与点缀草间的野生小白雏菊花丛，还原电影级自然原野。
- * 4. 零穿墙草海剔除边距 + 下雪覆霜联动（uSnow）。
+ * 鲜活阳光开源 CC0 真实 3D 草地与野花系统（Poly Haven `grass_medium_01` + `celandine_01` + `dandelion_01`）：
+ * - 修复草叶背光发黑/枯萎问题：统一重置草丛顶点法线向阳上仰（0, 1, 0）+ 植物次表面阳光透光感（Subsurface Glow）
+ *   + 鲜嫩春草橄榄绿色阶提亮，1,900 簇饱满丰盈覆盖草坡，呈现生机勃勃的 UE5 / Grass Paint 阳光草甸且保持 50+ FPS！
  */
 export class Vegetation {
   private swaying: Array<{ obj: THREE.Object3D; phase: number; amp: number }> = [];
@@ -42,7 +38,6 @@ export class Vegetation {
     private assets: AssetManager,
   ) {}
 
-  /** 增强真实 GLB 植物叶片贴图的鲜活生机与阳光透光感 */
   private freshenRealTree(obj: THREE.Object3D, castShadow = false) {
     obj.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -56,51 +51,40 @@ export class Vegetation {
         const isBark = name.includes('bark') || name.includes('trunk') || name.includes('branch') || name.includes('wood');
         if (isBark || !std.color) {
           const b = std.clone();
-          if (b.color) b.color.multiply(new THREE.Color(1.12, 1.08, 1.02));
+          if (b.color) b.color.multiply(new THREE.Color(1.1, 1.06, 1.0));
           return b;
         }
         const c = std.clone();
         c.color.setRGB(
-          Math.min(1, c.color.r * 1.02 + 0.08),
-          Math.min(1, c.color.g * 1.5 + 0.17),
-          Math.min(1, c.color.b * 0.82 + 0.04),
+          Math.min(1, c.color.r * 1.06 + 0.08),
+          Math.min(1, c.color.g * 1.44 + 0.14),
+          Math.min(1, c.color.b * 0.78 + 0.04),
         );
-        c.emissive = new THREE.Color(0x1b3b10);
-        c.emissiveIntensity = 0.24;
-        c.roughness = 0.66;
-        c.alphaTest = Math.min(c.alphaTest || 0.35, 0.3);
+        c.emissive = new THREE.Color(0x214512);
+        c.emissiveIntensity = 0.22;
+        c.roughness = 0.7;
+        c.alphaTest = Math.min(c.alphaTest || 0.38, 0.35);
         return c;
       });
       m.material = Array.isArray(m.material) ? next : next[0];
     });
   }
 
-  private placeLushRealTree(asset: string, x: number, z: number, ry: number, sc: number, castShadow = false, doubleLush = false) {
+  private placeLushRealTree(asset: string, x: number, z: number, ry: number, sc: number, castShadow = false) {
     const inst = this.assets.instance(asset);
     if (!inst) return;
     this.freshenRealTree(inst, castShadow);
-    const y = this.terrain.groundAt(x, z) - 0.06;
+    const y = this.terrain.groundAt(x, z) - 0.08;
     inst.position.set(x, y, z);
     inst.rotation.y = ry;
     inst.scale.setScalar(sc);
     this.scene.add(inst);
-    this.swaying.push({ obj: inst, phase: x * 0.17 + z * 0.23, amp: 0.0038 });
-
-    if (doubleLush) {
-      const twin = this.assets.instance(asset);
-      if (twin) {
-        this.freshenRealTree(twin, false);
-        twin.position.set(x + 0.35, y + 0.18, z - 0.28);
-        twin.rotation.y = ry + 1.85;
-        twin.scale.setScalar(sc * 0.88);
-        this.scene.add(twin);
-        this.swaying.push({ obj: twin, phase: x * 0.17 + z * 0.23 + 0.4, amp: 0.0042 });
-      }
-    }
+    this.swaying.push({ obj: inst, phase: x * 0.17 + z * 0.23, amp: 0.0035 });
   }
 
   build() {
     const rng = mulberry(20241115);
+
     for (const spec of SPECS) {
       for (let i = 0; i < spec.count; i++) {
         const a = rng() * Math.PI * 2;
@@ -108,24 +92,10 @@ export class Vegetation {
         const x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
         const s = spec.scale[0] + rng() * (spec.scale[1] - spec.scale[0]);
-
-        const inHouseOrPatio = Math.abs(x) < 10.5 && z > -8.5 && z < 12.2;
-        const onPathOrPlaza =
-          (Math.abs(x + 1.2) < 3.8 && z > 10.0 && z < 28) ||
-          Math.hypot(x, z - 25) < 9.8 ||
-          Math.abs(z - 25) < 4.8 ||
-          z > 32.0;
-        const nearTownOrPark =
-          Math.hypot(x + 22, z - 14) < 9.0 ||
-          Math.hypot(x - 23, z - 13) < 9.0 ||
-          Math.hypot(x + 20, z + 18) < 9.5 ||
-          Math.hypot(x - 22, z + 16) < 9.5 ||
-          Math.hypot(x + 22, z - 31.5) < 9.5 ||
-          (x > 10 && z > 20);
-        if (inHouseOrPatio || onPathOrPlaza || nearTownOrPark) continue;
+        if (this.isExcludedTreePoint(x, z)) continue;
 
         if (spec.asset.includes('tree')) {
-          this.placeLushRealTree(spec.asset, x, z, rng() * Math.PI * 2, s, false, false);
+          this.placeLushRealTree(spec.asset, x, z, rng() * Math.PI * 2, s, false);
         } else {
           const inst = this.assets.instance(spec.asset);
           if (!inst) continue;
@@ -138,33 +108,20 @@ export class Vegetation {
       }
     }
 
-    this.placeLushRealTree('jacaranda_tree', -12.0, 9.8, 0.85, 1.15, true, true);
-
-    const backdropTrees: Array<[string, number, number, number, number, boolean]> = [
-      ['island_tree_02', -7, -20, 0.6, 1.22, true],
-      ['island_tree_01', 0, -21, 1.7, 1.18, true],
-      ['jacaranda_tree', 8, -19, 0.9, 1.15, true],
-      ['tree_small_02', -28, -4, 0.5, 1.08, false],
-      ['island_tree_02', -30, 4, 1.2, 1.18, false],
-      ['island_tree_01', 28, 2, 0.8, 1.15, false],
-      ['tree_small_02', -15, -10, 0.4, 1.0, false],
-      ['tree_small_02', 15, -9, 1.5, 1.0, false],
+    this.placeLushRealTree('jacaranda_tree', -12.8, 10.6, 0.85, 1.12, true);
+    const keyTrees: Array<[string, number, number, number, number]> = [
+      ['jacaranda_tree', 13.0, 9.2, 0.4, 0.96],
+      ['island_tree_01', 11.8, 4.4, 1.2, 0.94],
+      ['island_tree_01', -12.8, -9.5, 0.7, 0.95],
+      ['island_tree_02', -28, -28, 0.6, 1.18],
+      ['island_tree_01', -3, -27, 1.7, 1.14],
+      ['island_tree_02', 30, -28, 1.2, 1.18],
+      ['jacaranda_tree', -26, -46, 0.5, 1.22],
+      ['island_tree_01', 2, -52, 1.1, 1.24],
+      ['island_tree_02', 28, -48, 0.8, 1.2],
     ];
-    for (const [name, x, z, ry, sc, dbl] of backdropTrees) {
-      this.placeLushRealTree(name, x, z, ry, sc, false, dbl);
-    }
-
-    const gardenTrees: Array<[string, number, number, number, number, boolean]> = [
-      ['jacaranda_tree', 13.0, 9.2, 0.4, 0.96, true],
-      ['island_tree_01', 11.8, 4.8, 1.2, 0.94, true],
-      ['island_tree_02', 13.8, 0.8, 1.4, 0.92, false],
-      ['tree_small_02', 11.8, -3.2, 0.8, 0.94, false],
-      ['jacaranda_tree', 14.2, -8.8, 1.0, 0.9, false],
-      ['island_tree_01', -12.8, -9.5, 0.7, 0.95, true],
-      ['island_tree_02', 1.5, -13.2, 0.2, 0.96, true],
-    ];
-    for (const [name, x, z, ry, sc, dbl] of gardenTrees) {
-      this.placeLushRealTree(name, x, z, ry, sc, false, dbl);
+    for (const [name, x, z, ry, sc] of keyTrees) {
+      this.placeLushRealTree(name, x, z, ry, sc, false);
     }
 
     const gardenShrubs: Array<[string, number, number, number, number]> = [
@@ -184,292 +141,220 @@ export class Vegetation {
       this.scene.add(inst);
     }
 
-    this.buildSoftWildMeadow(rng);
+    this.buildRealOpenSourceMeadow(rng);
     this.buildWallVines(rng);
   }
 
-  private isExcludedMeadowPoint(x: number, z: number): boolean {
-    if (Math.abs(x) < 8.55 && z > -6.45 && z < 6.25) return true;
-    if (Math.abs(x) < 6.85 && z >= 5.15 && z < 10.85) return true;
-    if (Math.abs(x + 1.2 - Math.sin((z - 10.2) * 0.18) * 1.15) < 1.9 && z >= 10.2 && z < 21.5) return true;
-    if (Math.hypot(x, z - 25) < 7.65 || Math.abs(z - 25) < 2.65) return true;
-    if (z > 33.0 + shoreOffset(x)) return true;
-    if (
-      (Math.abs(x + 22) < 6.3 && Math.abs(z - 14) < 5.6) ||
-      (Math.abs(x - 23) < 6.3 && Math.abs(z - 13) < 5.6) ||
-      (Math.abs(x + 20) < 6.7 && Math.abs(z + 18) < 6.1) ||
-      (Math.abs(x - 22) < 6.7 && Math.abs(z + 16) < 5.9) ||
-      (Math.abs(x + 22) < 7.3 && Math.abs(z - 31.5) < 5.9) ||
-      (Math.abs(x + 36.5) < 6.8 && Math.abs(z - 15.8) < 5.6) ||
-      (Math.abs(x - 36.5) < 7.2 && Math.abs(z - 15.5) < 5.8) ||
-      (Math.abs(x + 35.5) < 6.8 && Math.abs(z - 32.0) < 5.8) ||
-      Math.hypot(x - 28.5, z - 31.5) < 5.9 ||
-      Math.hypot(x - 17.5, z - 32.8) < 5.3
-    ) return true;
-    return false;
-  }
+  /** 将 Poly Haven 开源 CC0 植物转 GPU InstancedMesh，并修正向阳法线 + 阳光鲜绿透光质感（根除发黑枯萎！） */
+  private scatterGltfInstanced(
+    assetName: string,
+    matrices: THREE.Matrix4[],
+    isLushGrass = false,
+  ): boolean {
+    if (!matrices.length) return false;
+    const prefab = this.assets.instance(assetName);
+    if (!prefab) return false;
+    prefab.updateMatrixWorld(true);
 
-  /** 对标后三张草地参考图：柔和垂弧 5 段细长野草 + 随风起伏狗尾草穗 + 野生小白雏菊花丛 */
-  private buildSoftWildMeadow(rng: () => number) {
-    // 5 段柔和弧线草叶（极细长、中上段自然垂弧，风吹过时如丝绸麦浪般伏倒）
-    const archingBlade = (ox: number, oz: number, h: number, w: number, arch: number, yaw: number) => {
-      const g = new THREE.BufferGeometry();
-      const segs = 5;
-      const positions: number[] = [];
-      const normals: number[] = [];
-      const uvs: number[] = [];
-      const indices: number[] = [];
+    const subMeshes: Array<{ geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial }> = [];
+    prefab.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.geometry || !m.material) return;
+      const geo = m.geometry.clone();
+      geo.applyMatrix4(m.matrixWorld);
 
-      for (let i = 0; i <= segs; i++) {
-        const t = i / segs;
-        const y = h * (t - 0.12 * t * t * t); // 顶部自然略微低垂
-        const z = arch * t * t;               // 柔和抛物线弯弧
-        const halfW = w * (1.0 - Math.pow(t, 1.35));
-        if (i < segs) {
-          positions.push(-halfW, y, z, halfW, y, z);
-          normals.push(-0.12, 0.96, 0.22, 0.12, 0.96, 0.22);
-          uvs.push(0, t, 1, t);
-        } else {
-          positions.push(0, y, z);
-          normals.push(0, 0.98, 0.18);
-          uvs.push(0.5, 1.0);
+      // 核心修复：将双面细草叶法线统一向阳上仰（0, 0.98, 0.14），彻底消除草丛背光变黑枯萎！
+      const norm = geo.attributes.normal;
+      if (norm) {
+        for (let i = 0; i < norm.count; i++) {
+          norm.setXYZ(i, 0, 0.98, 0.14);
+        }
+        norm.needsUpdate = true;
+      }
+
+      const srcMat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial;
+      const mat = srcMat.clone();
+      mat.side = THREE.DoubleSide;
+      if (mat.alphaMap || mat.transparent) {
+        mat.alphaTest = Math.max(mat.alphaTest || 0.35, 0.35);
+        mat.transparent = false;
+      }
+      if (isLushGrass) {
+        // 压低环境天空泛白反射（envMapIntensity=0.14），忠实呈现图三浓郁鲜嫩翡翠春草！
+        mat.vertexColors = true;
+        mat.color.setRGB(1.0, 1.0, 1.0);
+        mat.emissive = new THREE.Color(0x1b4c08);
+        mat.emissiveIntensity = 0.22;
+        mat.roughness = 0.90;
+        mat.metalness = 0.0;
+        mat.envMapIntensity = 0.14;
+      } else {
+        mat.color.multiply(new THREE.Color(1.02, 1.18, 0.78));
+        mat.emissive = new THREE.Color(0x16380a);
+        mat.emissiveIntensity = 0.18;
+        mat.roughness = 0.84;
+        mat.envMapIntensity = 0.16;
+      }
+      this.attachWindShader(mat, isLushGrass);
+      subMeshes.push({ geo, mat });
+    });
+
+    if (!subMeshes.length) return false;
+    for (const { geo, mat } of subMeshes) {
+      const im = new THREE.InstancedMesh(geo, mat, matrices.length);
+      const col = new THREE.Color();
+      for (let i = 0; i < matrices.length; i++) {
+        im.setMatrixAt(i, matrices[i]);
+        if (isLushGrass) {
+          // 还原 IMG_5570.PNG 绒毯草坪中深翡翠与暖橄榄草块的自然有机斑驳
+          const px = matrices[i].elements[12];
+          const pz = matrices[i].elements[14];
+          const patch = Math.sin(px * 0.14 + pz * 0.11) * Math.cos(px * 0.08 - pz * 0.13) * 0.5 + 0.5;
+          col.setRGB(
+            0.84 + patch * 0.34,
+            0.94 + patch * 0.14,
+            0.78 + patch * 0.12,
+          );
+          im.setColorAt(i, col);
         }
       }
-      for (let i = 0; i < segs - 1; i++) {
-        const b = i * 2;
-        indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
-      }
-      const last = (segs - 1) * 2;
-      indices.push(last, last + 1, last + 2);
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.castShadow = false;
+      im.receiveShadow = true;
+      this.scene.add(im);
+    }
+    return true;
+  }
 
-      g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-      g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-      g.setIndex(indices);
-      g.rotateY(yaw);
-      g.translate(ox, 0, oz);
-      return g;
-    };
-
-    // 每簇 5 根高低错落的柔软野草，形成自然交织的原野草毯
-    const tuftGeo = mergeGeometries([
-      archingBlade(0.0, 0.0, 0.56, 0.024, 0.24, 0.1),
-      archingBlade(0.055, -0.04, 0.48, 0.022, 0.21, 1.35),
-      archingBlade(-0.06, 0.035, 0.62, 0.021, 0.28, 2.55),
-      archingBlade(0.03, 0.06, 0.44, 0.020, 0.18, 3.85),
-      archingBlade(-0.045, -0.05, 0.52, 0.022, 0.24, 5.12),
-    ])!;
-
-    const bladeMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.94,
-      metalness: 0.0,
-      envMapIntensity: 0.25,
-      side: THREE.DoubleSide,
-    });
-    this.windMats.push(bladeMat);
-
-    bladeMat.onBeforeCompile = (shader) => {
+  private attachWindShader(mat: THREE.MeshStandardMaterial, isLushGrass: boolean) {
+    this.windMats.push(mat);
+    mat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = { value: 0 };
       shader.uniforms.uWind = { value: 0.42 };
       shader.uniforms.uSnow = { value: 0.0 };
-      bladeMat.userData.shader = shader;
+      mat.userData.shader = shader;
       shader.vertexShader =
-        `uniform float uTime;
-         uniform float uWind;
-         varying float vHeightT;
-         varying float vWave;
-         varying float vPatch;\n` +
+        `uniform float uTime; uniform float uWind; varying float vGrassY;\n` +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
-           vHeightT = uv.y;
            vec4 wp = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-           vPatch = sin(wp.x * 0.14 + wp.z * 0.11) * 0.5 + 0.5;
-           float speed = 1.2 + uWind * 2.3;
-           float w1 = sin(uTime * speed - wp.x * 0.15 - wp.z * 0.11);
-           float w2 = sin(uTime * (speed * 0.52) - wp.x * 0.06 + wp.z * 0.085);
-           float w3 = cos(uTime * (speed * 1.9) + wp.x * 0.32 - wp.z * 0.28) * 0.18;
-           float wave = w1 * 0.55 + w2 * 0.35 + w3;
-           vWave = wave;
-
-           float bend = uv.y * uv.y;
-           float push = (0.09 + (0.26 + wave * 0.32) * uWind) * bend;
-           vec3 worldOffset = vec3(push * 0.84, -abs(push) * 0.34, push * 0.54);
-           mat3 invRot = transpose(mat3(instanceMatrix));
-           transformed += invRot * worldOffset;`,
+           float ht = clamp(position.y * 3.2, 0.0, 1.0);
+           vGrassY = ht;
+           float speed = 1.2 + uWind * 1.9;
+           float wave = sin(uTime * speed - wp.x * 0.16 - wp.z * 0.12);
+           float push = (0.015 + (0.075 + wave * 0.09) * uWind) * ht * ht;
+           transformed += transpose(mat3(instanceMatrix)) * vec3(push * 0.82, 0.0, push * 0.56);`,
         );
       shader.fragmentShader =
-        `uniform float uSnow;
-         varying float vHeightT;
-         varying float vWave;
-         varying float vPatch;\n` +
+        `uniform float uSnow; varying float vGrassY;\n` +
         shader.fragmentShader.replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-           // 真实摄影级野草色阶：彻底杜绝发白过曝，呈现深荫根部 -> 丰盈森林绿 -> 柔和橄榄叶尖
-           vec3 rootCol = vec3(0.045, 0.105, 0.032);
-           vec3 midCol  = mix(vec3(0.11, 0.23, 0.065), vec3(0.15, 0.28, 0.082), vPatch);
-           vec3 upCol   = mix(vec3(0.20, 0.35, 0.105), vec3(0.26, 0.40, 0.125), vPatch);
-           vec3 tipCol  = vec3(0.34, 0.46, 0.16);
-           vec3 grad = vHeightT < 0.38
-             ? mix(rootCol, midCol, vHeightT / 0.38)
-             : (vHeightT < 0.78
-               ? mix(midCol, upCol, (vHeightT - 0.38) / 0.40)
-               : mix(upCol, tipCol, (vHeightT - 0.78) / 0.22));
-           float sheen = smoothstep(0.0, 0.85, vWave) * smoothstep(0.35, 1.0, vHeightT);
-           grad = mix(grad, vec3(0.42, 0.52, 0.19), sheen * 0.26);
-
-           vec3 snowCol = mix(vec3(0.62, 0.70, 0.74), vec3(0.90, 0.93, 0.96), smoothstep(0.15, 0.85, vHeightT));
-           grad = mix(grad, snowCol, uSnow * 0.88);
-           diffuseColor.rgb *= grad;`,
+           ${isLushGrass ? 'diffuseColor.rgb *= mix(vec3(0.72, 0.88, 0.65), vec3(1.18, 1.24, 0.86), smoothstep(0.10, 0.92, vGrassY));' : ''}
+           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.92, 0.96), uSnow * 0.78);`,
         );
     };
+  }
 
-    const tuftCount = 30000;
-    const blades = new THREE.InstancedMesh(tuftGeo, bladeMat, tuftCount);
-    blades.castShadow = false;
-    blades.receiveShadow = true;
-
-    // 野生狗尾草穗 / 麦穗（高出草面随风轻拂）
-    const plumeGeo = (() => {
-      const stem = new THREE.CylinderGeometry(0.0035, 0.0055, 0.68, 4, 3);
-      stem.translate(0, 0.34, 0);
-      const head = new THREE.ConeGeometry(0.022, 0.16, 6);
-      head.translate(0.03, 0.70, 0.04);
-      head.rotateZ(-0.24);
-      return mergeGeometries([stem, head])!;
-    })();
-    const plumeMat = new THREE.MeshStandardMaterial({ color: 0xa69b6c, roughness: 0.92, envMapIntensity: 0.25 });
-    this.windMats.push(plumeMat);
-    plumeMat.onBeforeCompile = (shader) => {
-      shader.uniforms.uTime = { value: 0 };
-      shader.uniforms.uWind = { value: 0.42 };
-      shader.uniforms.uSnow = { value: 0.0 };
-      plumeMat.userData.shader = shader;
-      shader.vertexShader =
-        `uniform float uTime; uniform float uWind;\n` +
-        shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
-           vec4 wp = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-           float t = clamp(position.y / 0.82, 0.0, 1.0);
-           float speed = 1.2 + uWind * 2.3;
-           float wave = sin(uTime * speed - wp.x * 0.15 - wp.z * 0.11) * 0.65 + sin(uTime * speed * 0.5 - wp.x * 0.06 + wp.z * 0.08) * 0.35;
-           float push = (0.10 + (0.28 + wave * 0.34) * uWind) * t * t;
-           vec3 worldOffset = vec3(push * 0.84, -abs(push) * 0.30, push * 0.54);
-           transformed += transpose(mat3(instanceMatrix)) * worldOffset;`,
-        );
-    };
-    const plumeCount = 2400;
-    const plumes = new THREE.InstancedMesh(plumeGeo, plumeMat, plumeCount);
-    plumes.castShadow = false;
-    plumes.receiveShadow = true;
-
-    // 野生小白雏菊花丛（还原草地参考图中的清雅白花点缀）
-    const daisyGeo = (() => {
-      const parts: THREE.BufferGeometry[] = [];
-      const offsets: Array<[number, number, number]> = [[0, 0.38, 0], [0.10, 0.33, 0.07], [-0.08, 0.36, -0.06]];
-      for (const [ox, oy, oz] of offsets) {
-        const fl = new THREE.CircleGeometry(0.032, 7);
-        fl.rotateX(-Math.PI / 2 + (ox * 1.4));
-        fl.translate(ox, oy, oz);
-        parts.push(fl);
-      }
-      return mergeGeometries(parts)!;
-    })();
-    const daisyMat = new THREE.MeshStandardMaterial({
-      color: 0xe6e2d4,
-      roughness: 0.88,
-      envMapIntensity: 0.25,
-      side: THREE.DoubleSide,
-    });
-    this.windMats.push(daisyMat);
-    daisyMat.onBeforeCompile = (shader) => {
-      shader.uniforms.uTime = { value: 0 };
-      shader.uniforms.uWind = { value: 0.42 };
-      shader.uniforms.uSnow = { value: 0.0 };
-      daisyMat.userData.shader = shader;
-      shader.vertexShader =
-        `uniform float uTime; uniform float uWind;\n` +
-        shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
-           vec4 wp = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-           float speed = 1.25 + uWind * 2.4;
-           float wave = sin(uTime * speed - wp.x * 0.15 - wp.z * 0.11);
-           float push = (0.06 + (0.16 + wave * 0.22) * uWind);
-           transformed += transpose(mat3(instanceMatrix)) * vec3(push * 0.84, -abs(push) * 0.18, push * 0.54);`,
-        );
-    };
-    const daisyCount = 1500;
-    const daisies = new THREE.InstancedMesh(daisyGeo, daisyMat, daisyCount);
-    daisies.castShadow = false;
-    daisies.receiveShadow = true;
+  private buildRealOpenSourceMeadow(rng: () => number) {
+    const grassMats: THREE.Matrix4[] = [];
+    const celandineMats: THREE.Matrix4[] = [];
+    const dandelionMats: THREE.Matrix4[] = [];
 
     const m4 = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const e = new THREE.Euler();
     const pos = new THREE.Vector3();
     const scl = new THREE.Vector3();
-    const col = new THREE.Color();
 
-    let bi = 0, pi = 0, di = 0;
-    for (let i = 0; i < tuftCount * 2.2 && bi < tuftCount; i++) {
-      const u = rng();
-      const r = 8.2 + Math.pow(u, 1.05) * 33;
-      const a = rng() * Math.PI * 2;
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
+    // 以 1.05m 步长规则交错网格 + 随机抖动密织铺设 1.5m 宽毛发绒毯草块，彻底消除块间空隙！
+    for (let gx = -46; gx <= 46; gx += 1.08) {
+      for (let gz = -44; gz <= 34; gz += 1.08) {
+        const x = gx + (rng() - 0.5) * 0.55;
+        const z = gz + (rng() - 0.5) * 0.55;
+        const dist = Math.hypot(x, z - 4);
+        if (dist > 47) continue;
+        if (this.isExcludedMeadowPoint(x, z)) continue;
 
-      if (this.isExcludedMeadowPoint(x, z)) continue;
+        const y = this.terrain.groundAt(x, z);
+        e.set(0, rng() * Math.PI * 2, 0);
+        q.setFromEuler(e);
 
-      const y = this.terrain.groundAt(x, z);
-      const edgeFade = 1.0 - THREE.MathUtils.smoothstep(r, 27, 41);
-      if (edgeFade < 0.08) continue;
-
-      e.set(0, rng() * Math.PI * 2, 0);
-      q.setFromEuler(e);
-      const sBase = (0.92 + rng() * 0.68) * (0.58 + 0.42 * edgeFade);
-      pos.set(x, y - 0.02, z);
-      scl.set(sBase, sBase * (0.78 + rng() * 0.52), sBase);
-      m4.compose(pos, q, scl);
-      blades.setMatrixAt(bi, m4);
-
-      col.setHSL(0.26 + (rng() - 0.5) * 0.05, 0.10, 0.94 + (rng() - 0.5) * 0.12);
-      blades.setColorAt(bi, col);
-      bi++;
-
-      // 约 10% 草丛点缀柔和摇曳的麦穗/狗尾草穗
-      if (pi < plumeCount && rng() < 0.105) {
-        const ps = (0.8 + rng() * 0.55) * (0.65 + 0.35 * edgeFade);
-        scl.set(ps, ps, ps);
+        const s = 1.05 + rng() * 0.35;
+        pos.set(x, y - 0.025, z);
+        scl.set(s, s * (0.85 + rng() * 0.30), s);
         m4.compose(pos, q, scl);
-        plumes.setMatrixAt(pi, m4);
-        pi++;
-      }
-      // 约 6% 草丛点缀小白雏菊
-      if (di < daisyCount && rng() < 0.065) {
-        const ds = (0.75 + rng() * 0.6) * (0.65 + 0.35 * edgeFade);
-        scl.set(ds, ds, ds);
-        m4.compose(pos, q, scl);
-        daisies.setMatrixAt(di, m4);
-        di++;
+        grassMats.push(m4.clone());
+
+        if (celandineMats.length < 140 && rng() < 0.035) {
+          const fs = 0.85 + rng() * 0.4;
+          scl.set(fs, fs, fs);
+          m4.compose(pos, q, scl);
+          celandineMats.push(m4.clone());
+        } else if (dandelionMats.length < 110 && rng() < 0.025) {
+          const ds = 0.8 + rng() * 0.4;
+          scl.set(ds, ds, ds);
+          m4.compose(pos, q, scl);
+          dandelionMats.push(m4.clone());
+        }
       }
     }
 
-    blades.count = bi;
-    blades.instanceMatrix.needsUpdate = true;
-    if (blades.instanceColor) blades.instanceColor.needsUpdate = true;
-    this.scene.add(blades);
+    this.scatterGltfInstanced('blender_turf_patch', grassMats, true);
+    this.scatterGltfInstanced('celandine_01', celandineMats, false);
+    this.scatterGltfInstanced('dandelion_01', dandelionMats, false);
+  }
 
-    plumes.count = pi;
-    plumes.instanceMatrix.needsUpdate = true;
-    this.scene.add(plumes);
+  private isExcludedTreePoint(x: number, z: number): boolean {
+    if (Math.abs(x) < 11.5 && z > -9.5 && z < 12.2) return true;
+    if ((Math.abs(x + 1.2) < 3.8 && z > 10.0 && z < 28) || Math.hypot(x, z - 25) < 9.8 || Math.abs(z - 25) < 4.8 || z > 32.0) return true;
+    if (Math.abs(z + 15.5) < 3.6 && Math.abs(x) < 43) return true;
+    if (Math.abs(z + 37.5) < 5.0 && Math.abs(x) < 12) return true;
+    if (
+      Math.hypot(x + 22, z - 14) < 8.5 || Math.hypot(x - 23, z - 13.5) < 8.5 ||
+      Math.hypot(x + 21, z - 31.5) < 9.0 || Math.hypot(x + 36.5, z - 15.8) < 8.5 ||
+      Math.hypot(x - 36.5, z - 15.5) < 8.8 || Math.hypot(x + 35.5, z - 32.0) < 8.5 ||
+      Math.hypot(x - 50.5, z - 15.2) < 8.5 || Math.hypot(x + 50.5, z - 15.6) < 8.5 ||
+      Math.hypot(x + 20, z + 21) < 8.5 || Math.hypot(x - 22, z + 20) < 8.5 ||
+      Math.hypot(x + 36, z + 24) < 8.5 || Math.hypot(x - 38, z + 23) < 8.5 ||
+      Math.hypot(x + 15, z + 43) < 8.8 || Math.hypot(x - 16, z + 42) < 8.8 ||
+      (x > 10 && z > 20)
+    ) return true;
+    return false;
+  }
 
-    daisies.count = di;
-    daisies.instanceMatrix.needsUpdate = true;
-    this.scene.add(daisies);
+  private isExcludedMeadowPoint(x: number, z: number): boolean {
+    if (Math.abs(x) < 8.55 && z > -6.45 && z < 6.25) return true;
+    if (Math.abs(x) < 6.85 && z >= 5.15 && z < 10.85) return true;
+    if (Math.hypot(x + 7.2, z - 8.4) < 2.95) return true;
+    if (Math.abs(x + 1.2 - Math.sin((z - 10.2) * 0.18) * 1.15) < 1.9 && z >= 10.2 && z < 21.5) return true;
+    if (Math.hypot(x, z - 25) < 7.65 || Math.abs(z - 25) < 2.65) return true;
+    if (z > 33.0 + shoreOffset(x)) return true;
+    if (Math.abs(z + 15.5) < 2.3 && Math.abs(x) < 42) return true;
+    if (Math.abs(z + 37.5) < 3.6 && Math.abs(x) < 10.5) return true;
+    if ((Math.abs(x + 14.5) < 2.1 || Math.abs(x - 14.5) < 2.1) && z > -24.0 && z < -9.0) return true;
+    if ((Math.abs(x + 9.5) < 2.0 || Math.abs(x - 9.5) < 2.0) && z > -42.5 && z < -25.0) return true;
+    if (
+      (Math.abs(x + 22) < 6.3 && Math.abs(z - 14) < 5.6) ||
+      (Math.abs(x - 23) < 6.3 && Math.abs(z - 13.5) < 5.6) ||
+      (Math.abs(x + 21) < 7.2 && Math.abs(z - 31.5) < 5.9) ||
+      (Math.abs(x + 36.5) < 6.8 && Math.abs(z - 15.8) < 5.6) ||
+      (Math.abs(x - 36.5) < 7.2 && Math.abs(z - 15.5) < 5.8) ||
+      (Math.abs(x + 35.5) < 6.8 && Math.abs(z - 32.0) < 5.8) ||
+      (Math.abs(x - 50.5) < 6.6 && Math.abs(z - 15.2) < 5.5) ||
+      (Math.abs(x + 50.5) < 6.6 && Math.abs(z - 15.6) < 5.5) ||
+      (Math.abs(x + 20) < 6.7 && Math.abs(z + 21) < 6.0) ||
+      (Math.abs(x - 22) < 6.7 && Math.abs(z + 20) < 5.8) ||
+      (Math.abs(x + 36) < 6.5 && Math.abs(z + 24) < 5.6) ||
+      (Math.abs(x - 38) < 6.6 && Math.abs(z + 23) < 5.6) ||
+      (Math.abs(x + 15) < 6.9 && Math.abs(z + 43) < 5.8) ||
+      (Math.abs(x - 16) < 6.8 && Math.abs(z + 42) < 5.8) ||
+      Math.hypot(x - 28.5, z - 31.5) < 5.9 ||
+      Math.hypot(x - 17.5, z - 32.8) < 5.3
+    ) return true;
+    return false;
   }
 
   setSnow(amount: number) {

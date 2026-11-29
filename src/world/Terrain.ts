@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const SIZE = 520;
+const SIZE = 560;
 const SEG = 128;
 
 /** 海岸线自然微弯偏移（Terrain 与 Beach GLSL 着色器严格共享同一公式，确保零穿模） */
@@ -8,12 +8,6 @@ export function shoreOffset(x: number): number {
   return 2.6 * Math.sin(x * 0.032 + 0.4) + 1.2 * Math.sin(x * 0.075 + 1.3);
 }
 
-/**
- * 海岸线与沙滩剖面高度函数（z > 34 平缓下坡入海，z < 34 保持平整小镇台地与北侧森林丘陵）
- * - z <= 35: 城镇与别墅核心平整草地（y = 0）
- * - z ∈ [35, 52]: 柔软干燥暖金沙滩 → 潮湿前滩（y 从 0 缓降至 -0.62 海平面）
- * - z > 52: 清澈浅滩与可下水畅游的海底缓坡（y 降至 -3.8）
- */
 export function coastalHeight(x: number, z: number): number {
   const e = z - 35.5 - shoreOffset(x);
   if (e <= 0) return 0;
@@ -28,46 +22,66 @@ export function coastalHeight(x: number, z: number): number {
 }
 
 /**
- * 自然森林草坡 + 南向金色海湾地形（60fps 优化版）：
- * - 北/东/西外围为连绵翠绿森林山丘，南面平滑过渡为金色细沙滩与可下水海湾
- * - 顶点色与风浪着色器在沙滩区自动切换为细腻干沙→湿沙，彻底告别草地穿入海滩！
+ * 鲜活翠绿实拍草地 PBR 地形 + 立体重庆山城多级台地起伏：
+ * 1. 彻底替换枯黄落叶贴图，改用鲜嫩实拍青草 PBR 贴图（grass3_diff + grass3_nor），
+ *    呈现深荫翡翠绿 → 阳光嫩橄榄绿的丰盈生机草坡，绝不枯萎发黄。
+ * 2. 强化重庆山城立体落差：中层半山台地（+5.2m）→ 上层山脊观海台（+11.2m）→ 远景层叠山脉与海岸悬崖（最高 48m）。
  */
 export class Terrain {
   mesh: THREE.Mesh;
   private mat: THREE.MeshStandardMaterial;
 
-  constructor(_textureBase: string) {
-    const { diff, nor } = createForestMeadowTextures();
+  constructor(textureBase: string) {
+    const loader = new THREE.TextureLoader();
+    const loadTex = (file: string, srgb = false) => {
+      const t = loader.load(`${textureBase}/${file}`);
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(62, 62);
+      t.anisotropy = 8;
+      return t;
+    };
+
+    const grassDiff = loadTex('lush_lawn_diff.jpg', true);
+    const grassNor = loadTex('lush_lawn_nor.jpg', false);
 
     const geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
 
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      pos.setY(i, this.heightAt(x, z));
+    }
+    geo.computeVertexNormals();
+
+    const norm = geo.attributes.normal;
     const colors = new Float32Array(pos.count * 3);
-    const colShade = new THREE.Color('#28401f');
-    const colMid = new THREE.Color('#3b5a2a');
-    const colSun = new THREE.Color('#547333');
-    const colSandDry = new THREE.Color('#d8c49e');
-    const colSandDamp = new THREE.Color('#b8a17a');
+    const colGrassDeep = new THREE.Color('#86b05c');
+    const colGrassSun = new THREE.Color('#b8d67a');
+    const colCliff = new THREE.Color('#7f7c73');
+    const colSandDry = new THREE.Color('#dcc8a4');
+    const colSandDamp = new THREE.Color('#b8a27c');
     const colSandWet = new THREE.Color('#867254');
     const tmp = new THREE.Color();
 
     for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i);
-      const y = this.heightAt(x, z);
-      pos.setY(i, y);
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const ny = norm.getY(i);
+      const slope = 1.0 - THREE.MathUtils.clamp(ny, 0, 1);
 
       const wave =
-        Math.sin(x * 0.045 + z * 0.032) * 0.38 +
-        Math.cos(x * 0.021 - z * 0.035 + 1.1) * 0.32;
-      const t = THREE.MathUtils.clamp(0.5 + wave * 0.4 + y * 0.035, 0, 1);
-      if (t < 0.5) tmp.copy(colShade).lerp(colMid, t / 0.5);
-      else tmp.copy(colMid).lerp(colSun, (t - 0.5) / 0.5);
+        Math.sin(x * 0.036 + z * 0.028) * 0.45 +
+        Math.cos(x * 0.019 - z * 0.031 + 1.1) * 0.35;
+      const t = THREE.MathUtils.clamp(0.52 + wave * 0.40 + y * 0.012, 0, 1);
+      tmp.copy(colGrassDeep).lerp(colGrassSun, t);
 
-      // 南向海岸平滑过渡为暖金干沙 → 潮湿中滩 → 深色湿沙
+      const cliffMix = THREE.MathUtils.smoothstep(slope, 0.14, 0.34);
+      tmp.lerp(colCliff, cliffMix);
+
       const e = z - 35.5 - shoreOffset(x);
-      if (e > -2.5) {
-        const sandMix = THREE.MathUtils.smoothstep(e, -2.5, 4.5);
+      if (e > -2.5 && y < 1.2) {
+        const sandMix = THREE.MathUtils.smoothstep(e, -2.5, 4.5) * THREE.MathUtils.smoothstep(1.2, 0.2, y);
         const dampMix = THREE.MathUtils.smoothstep(e, 10.5, 16.5);
         const wetMix = THREE.MathUtils.smoothstep(e, 15.5, 20.5);
         const sandCol = colSandDry.clone().lerp(colSandDamp, dampMix).lerp(colSandWet, wetMix);
@@ -79,14 +93,14 @@ export class Terrain {
       colors[i * 3 + 2] = tmp.b;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    geo.computeVertexNormals();
 
     this.mat = new THREE.MeshStandardMaterial({
-      map: diff,
-      normalMap: nor,
-      normalScale: new THREE.Vector2(0.38, 0.38),
-      roughness: 0.9,
+      map: grassDiff,
+      normalMap: grassNor,
+      normalScale: new THREE.Vector2(0.8, 0.8),
+      roughness: 0.90,
       metalness: 0.0,
+      envMapIntensity: 0.18,
       vertexColors: true,
     });
 
@@ -97,44 +111,58 @@ export class Terrain {
       shader.uniforms.uWind = { value: 0.42 };
       this.mat.userData.shader = shader;
       shader.vertexShader =
-        `varying vec3 vWorldPos;\n` +
+        `varying vec3 vWorldPos;
+         varying vec3 vWorldNorm;\n` +
         shader.vertexShader.replace(
           '#include <worldpos_vertex>',
           `#include <worldpos_vertex>
            vec4 wp = modelMatrix * vec4(transformed, 1.0);
-           vWorldPos = wp.xyz;`,
+           vWorldPos = wp.xyz;
+           vWorldNorm = normalize(mat3(modelMatrix) * objectNormal);`,
         );
       shader.fragmentShader =
         `uniform float uTime;
          uniform float uSnow;
          uniform float uWet;
          uniform float uWind;
-         varying vec3 vWorldPos;\n` +
+         varying vec3 vWorldPos;
+         varying vec3 vWorldNorm;\n` +
         shader.fragmentShader.replace(
           '#include <color_fragment>',
           `#include <color_fragment>
            float shoreE = vWorldPos.z - 35.5 - (2.6 * sin(vWorldPos.x * 0.032 + 0.4) + 1.2 * sin(vWorldPos.x * 0.075 + 1.3));
-           float isBeach = smoothstep(-1.5, 4.5, shoreE);
+           float isBeach = smoothstep(-1.5, 4.5, shoreE) * smoothstep(1.2, 0.2, vWorldPos.y);
+           float slope = 1.0 - clamp(vWorldNorm.y, 0.0, 1.0);
+           float cliffMask = smoothstep(0.16, 0.36, slope);
 
-           // 在沙滩区弱化绿色草纹贴图，还原柔和细腻的暖金海沙肌理
-           vec3 pureSand = vColor.rgb * 1.18;
-           diffuseColor.rgb = mix(diffuseColor.rgb, pureSand, isBeach * 0.86);
+           // 提亮鲜嫩春草绿意（消除枯黄发灰）
+           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.92, 1.18, 0.78), 1.0 - isBeach);
 
-           // 草坡区域：随风速流动的大片阳光金绿草浪
-           float wSpd = 1.1 + uWind * 1.6;
-           float windWave = sin(uTime * wSpd - vWorldPos.x * 0.13 - vWorldPos.z * 0.10) * 0.55
-                          + sin(uTime * (wSpd * 0.6) - vWorldPos.x * 0.06 + vWorldPos.z * 0.12) * 0.45;
-           float crest = smoothstep(-0.05, 0.85, windWave) * (1.0 - isBeach);
-           vec3 sunGold = vec3(0.58, 0.72, 0.26);
-           diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, sunGold, 0.36), crest);
+           float macro = sin(vWorldPos.x * 0.045 + vWorldPos.z * 0.038) * cos(vWorldPos.x * 0.023 - vWorldPos.z * 0.041);
+           diffuseColor.rgb *= (0.95 + macro * 0.13);
+
+           // 陡坡石灰岩层理
+           float strata = sin(vWorldPos.y * 2.1 + vWorldPos.x * 0.08) * 0.5 + 0.5;
+           vec3 cliffCol = mix(vec3(0.38, 0.37, 0.34), vec3(0.60, 0.57, 0.52), strata);
+           diffuseColor.rgb = mix(diffuseColor.rgb, cliffCol, cliffMask * 0.88);
+
+           // 沙滩区细腻暖金海沙
+           vec3 pureSand = vColor.rgb * 1.12;
+           diffuseColor.rgb = mix(diffuseColor.rgb, pureSand, isBeach * 0.90);
+
+           // 阳光微风草浪光泽
+           float wSpd = 1.1 + uWind * 1.4;
+           float windWave = sin(uTime * wSpd - vWorldPos.x * 0.12 - vWorldPos.z * 0.09);
+           float crest = smoothstep(0.08, 0.90, windWave) * (1.0 - isBeach) * (1.0 - cliffMask);
+           diffuseColor.rgb *= mix(vec3(1.0), vec3(1.12, 1.15, 0.95), crest * 0.38);
 
            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.76, uWet);
            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.90, 0.94), uSnow * 0.78 * (1.0 - isBeach * 0.45));
 
            float dist = length(vWorldPos.xz);
-           float farMist = smoothstep(68.0, 195.0, dist) * (1.0 - isBeach * 0.7);
-           vec3 forestMist = mix(vec3(0.36, 0.52, 0.38), vec3(0.76, 0.81, 0.87), uSnow);
-           diffuseColor.rgb = mix(diffuseColor.rgb, forestMist, farMist * 0.55);`,
+           float farMist = smoothstep(88.0, 250.0, dist) * (1.0 - isBeach * 0.65);
+           vec3 mountainHaze = mix(vec3(0.46, 0.60, 0.66), vec3(0.76, 0.82, 0.88), uSnow);
+           diffuseColor.rgb = mix(diffuseColor.rgb, mountainHaze, farMist * 0.55);`,
         );
     };
 
@@ -149,7 +177,7 @@ export class Terrain {
       sh.uniforms.uWet.value = wet;
       sh.uniforms.uSnow.value = snow;
     }
-    this.mat.roughness = THREE.MathUtils.lerp(0.9, 0.38, wet);
+    this.mat.roughness = THREE.MathUtils.lerp(0.90, 0.40, wet);
   }
 
   update(elapsed: number, wind = 0.42) {
@@ -161,100 +189,45 @@ export class Terrain {
   }
 
   heightAt(x: number, z: number): number {
-    // 1. 南侧海岸线（z > 33）：平滑向海湾倾斜，绝不被丘陵隆起遮挡！
+    const headlandMask = THREE.MathUtils.smoothstep(Math.abs(x), 56, 94) * THREE.MathUtils.smoothstep(z, 92, 34);
+    const headlandRidge =
+      (Math.sin(x * 0.045 + z * 0.03) * 0.5 + 0.5) * 10.5 +
+      (Math.cos(z * 0.052 - x * 0.025) * 0.5 + 0.5) * 9.5 + 5.0;
+    const headlandH = headlandMask * headlandRidge;
+
     const e = z - 35.5 - shoreOffset(x);
     if (e > 0) {
-      return coastalHeight(x, z);
+      const ch = coastalHeight(x, z);
+      return headlandH > 0.2 ? Math.max(ch, headlandH - e * 0.14) : ch;
     }
 
-    // 2. 城镇与海滨游乐园核心平整区（r <= 38 且 z <= 35.5）
-    const d = Math.hypot(x, z - 6);
-    if (d <= 38) return 0;
+    const inCoreLower = Math.abs(x) <= 44 && z >= -10.5 && z <= 35.5;
+    if (inCoreLower) return 0;
 
-    // 3. 北/东/西连绵翠绿森林山丘（靠近南海岸处平滑归零，自然衔接到沙滩）
-    const southFade = THREE.MathUtils.smoothstep(z, 35.5, 10.0); // z <= 10 为 1，z >= 35.5 为 0
-    const rolling =
-      Math.sin(x * 0.028 + z * 0.017) * Math.cos(z * 0.032 - x * 0.013) * 2.8 +
-      Math.sin(x * 0.011 - z * 0.021 + 1.3) * 4.2;
-    const basinLift = THREE.MathUtils.smoothstep(d, 46, 175) * 11.5;
-    const blend = THREE.MathUtils.smoothstep(d, 38, 74);
-    return (rolling + basinLift) * blend * southFade;
+    // 更显著的重庆山城多级阶梯抬升（半山 +5.2m → 山顶 +11.2m）
+    const northTier1 = THREE.MathUtils.smoothstep(-z, 10.5, 22.0) * 5.2;
+    const northTier2 = THREE.MathUtils.smoothstep(-z, 29.0, 43.0) * 6.0;
+    const flankLift =
+      THREE.MathUtils.smoothstep(Math.abs(x), 44, 66) *
+      THREE.MathUtils.smoothstep(z, 32, -8) *
+      6.5;
+
+    const farDist = Math.hypot(x * 0.85, Math.min(0, z + 18));
+    const farMountainMask = THREE.MathUtils.smoothstep(farDist, 52, 150) * THREE.MathUtils.smoothstep(z, 26, -24);
+    const ridge1 = Math.abs(Math.sin(x * 0.019 + z * 0.014 + 0.6)) * 25.0;
+    const ridge2 = Math.abs(Math.cos(x * 0.034 - z * 0.026 + 1.9)) * 14.0;
+    const ridge3 = Math.sin(x * 0.068 + z * 0.055) * 3.5;
+    const farMountains = (ridge1 + ridge2 + ridge3 + 9.0) * farMountainMask;
+
+    const micro =
+      (Math.sin(x * 0.042 + z * 0.031) * 0.65 + Math.cos(x * 0.025 - z * 0.048) * 0.55) *
+      THREE.MathUtils.smoothstep(-z, 10, 26);
+
+    const southFade = THREE.MathUtils.smoothstep(z, 35.5, 16.0);
+    return Math.max(headlandH, (northTier1 + northTier2 + flankLift + farMountains + micro) * southFade);
   }
 
   groundAt(x: number, z: number): number {
     return this.heightAt(x, z);
   }
-}
-
-function createForestMeadowTextures(): { diff: THREE.CanvasTexture; nor: THREE.CanvasTexture } {
-  const size = 512;
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const ctx = c.getContext('2d')!;
-
-  ctx.fillStyle = '#5e8a42';
-  ctx.fillRect(0, 0, size, size);
-
-  let s = 3099;
-  const rand = () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-
-  for (let i = 0; i < 110; i++) {
-    const x = rand() * size, y = rand() * size, r = 20 + rand() * 44;
-    const g = ctx.createRadialGradient(x, y, 2, x, y, r);
-    g.addColorStop(0, i % 2 === 0 ? 'rgba(144,182,82,0.22)' : 'rgba(54,90,42,0.2)');
-    g.addColorStop(1, 'rgba(94,138,66,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-
-  const palette = ['#4c7636', '#5e8b40', '#72a04a', '#8cb652', '#a4c860'];
-  for (let i = 0; i < 6500; i++) {
-    const x = rand() * size;
-    const y = rand() * size;
-    const len = 18 + rand() * 34;
-    const angle = -0.32 + (rand() - 0.5) * 0.22;
-    ctx.strokeStyle = palette[Math.floor(rand() * palette.length)];
-    ctx.globalAlpha = 0.25 + rand() * 0.3;
-    ctx.lineWidth = 0.9 + rand() * 1.1;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.quadraticCurveTo(
-      x + Math.cos(angle) * len * 0.5,
-      y + Math.sin(angle) * len * 0.5 - 2.5,
-      x + Math.cos(angle) * len,
-      y + Math.sin(angle) * len,
-    );
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
-
-  const diff = new THREE.CanvasTexture(c);
-  diff.colorSpace = THREE.SRGBColorSpace;
-  diff.wrapS = diff.wrapT = THREE.RepeatWrapping;
-  diff.repeat.set(52, 52);
-  diff.anisotropy = 8;
-
-  const nc = document.createElement('canvas');
-  nc.width = nc.height = 256;
-  const nctx = nc.getContext('2d')!;
-  nctx.fillStyle = '#8080ff';
-  nctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 2000; i++) {
-    const x = rand() * 256, y = rand() * 256, len = 12 + rand() * 22;
-    nctx.strokeStyle = rand() > 0.5 ? 'rgba(150,140,255,0.32)' : 'rgba(110,120,255,0.32)';
-    nctx.lineWidth = 1.0;
-    nctx.beginPath();
-    nctx.moveTo(x, y);
-    nctx.lineTo(x + len, y - len * 0.32);
-    nctx.stroke();
-  }
-  const nor = new THREE.CanvasTexture(nc);
-  nor.wrapS = nor.wrapT = THREE.RepeatWrapping;
-  nor.repeat.set(52, 52);
-  nor.anisotropy = 4;
-
-  return { diff, nor };
 }

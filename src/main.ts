@@ -26,6 +26,7 @@ const MODEL_LIST = [
   'jacaranda_tree', 'island_tree_01', 'island_tree_02',
   'tree_small_02', 'shrub_01', 'shrub_02', 'shrub_03', 'shrub_04', 'fern_02',
   'celandine_01', 'dandelion_01', 'tree_stump_01',
+  { name: 'blender_turf_patch', ext: 'glb' as const },
   'outdoor_table_chair_set_01', 'wooden_picnic_table', 'barrel_03', 'wooden_crate_01',
   'wooden_lantern_01', 'planter_pot_clay', 'potted_plant_01', 'potted_plant_02',
   'potted_plant_04', 'ceramic_pot', 'wooden_bucket_01', 'wooden_broom', 'wooden_ladder',
@@ -100,7 +101,7 @@ async function boot() {
 
   const lighting = new Lighting(engine);
   const weather = new Weather(engine, lighting, terrain);
-  engine.postFX = new PostFX(engine);
+  void PostFX;
 
   const assets = new AssetManager();
   for (const m of MODEL_LIST) {
@@ -178,6 +179,7 @@ async function boot() {
   firstPerson.getFerrisRidePos = () => park.getRideGondolaWorldPos();
   firstPerson.ferrisCenter.copy(park.wheelCenter);
 
+  const camDir = new THREE.Vector3();
   engine.registerUpdate((dt, t) => {
     lighting.update(dt);
     weather.update(dt, t);
@@ -186,15 +188,17 @@ async function boot() {
     vegetation.windStrength = weather.windLevel;
     vegetation.update(t);
     const nightOrStorm = lighting.preset === 'night' ? 1.8 : lighting.preset === 'dusk' ? 1.3 : weather.kind === 'sunny' ? 0.35 : 1.15;
-    town.update(t, nightOrStorm);
+    town.update(t, nightOrStorm, engine.camera.position);
     beach.update(t, weather.windLevel, lighting.preset);
     park.update(t, lighting.preset === 'night' || lighting.preset === 'dusk');
-    npcs.update(t, engine.camera.position);
+    npcs.update(dt, t, engine.camera.position, lighting.preset === 'night');
     interior.update(dt, t, weather.windLevel);
     editor.update();
     furniture.update();
     firstPerson.update(dt);
     builder.updateDoors(dt);
+    engine.camera.getWorldDirection(camDir);
+    ui.updateMinimap(engine.camera.position.x, engine.camera.position.z, camDir.x, camDir.z, npcs.npcs, dt);
   });
 
   const enterWalk = (x: number, z: number, yawRad: number, pitchRad = -0.04, floor: 1 | 2 = 1) => {
@@ -271,6 +275,7 @@ async function boot() {
     },
   );
   firstPerson.onStatus = (text) => ui.setHint(text);
+  npcs.onAmbientGreet = (text) => ui.setHint(text);
   ui.setActive('select');
 
   model.onChange(() => {

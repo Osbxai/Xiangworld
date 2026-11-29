@@ -5,8 +5,9 @@ import { getFabric, type MaterialSet } from './Materials';
 
 /**
  * 庭院（适配 14m×10m 宽敞乡间别墅，南墙 z=5，主入户门 x=-1.5）：
- * 宽敞错落石板露台、对齐南门双层石阶、逐块毛石矮墙与墙头白绣球、树荫实木餐桌与配套手工木椅、
- * 落地弧形锻铁吊灯、6 盏发光暖地灯与缤纷野花境。
+ * - 天然石灰岩石板露台 + 不规则天然石板汀步
+ * - 西侧地中海紫藤玫瑰花架、弧形石灰岩石凳亚麻软垫与铸铁围炉火盆
+ * - 树荫实木餐桌与配套温莎木椅、毛石矮墙白绣球、锻铁落地吊灯与开源真实 3D 植物花境
  */
 export class Courtyard {
   group = new THREE.Group();
@@ -22,7 +23,7 @@ export class Courtyard {
     const g = this.group;
     const rng = mulberry(19);
 
-    // 1. 房前宽敞天然石灰岩石板露台（真实干净石板铺装纹理 + 整齐石砌路缘，彻底告别纯白圆饼！）
+    // 1. 房前宽敞天然石灰岩石板露台
     const patioMat = this.mats.cobble.clone();
     for (const k of ['map', 'bumpMap', 'roughnessMap'] as const) {
       const t = patioMat[k];
@@ -37,14 +38,13 @@ export class Courtyard {
     pad.receiveShadow = true;
     g.add(pad);
 
-    // 露台四周干净浅灰石砌镶边
     const borderMat = new THREE.MeshStandardMaterial({ color: 0xd0c9ba, roughness: 0.86 });
     const frontBorder = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.1, 0.22), borderMat);
     frontBorder.position.set(0, 0.05, 10.12);
     frontBorder.receiveShadow = true;
     g.add(frontBorder);
 
-    // 自然流畅的天然石灰岩石板小径（每块石板自带真实石材纹理与柔和自然色差，无缝连通至小镇广场）
+    // 自然流畅的天然石灰岩石板小径
     const pathMat = this.mats.cobble.clone();
     for (const k of ['map', 'bumpMap', 'roughnessMap'] as const) {
       const t = pathMat[k];
@@ -70,7 +70,6 @@ export class Courtyard {
       stone.receiveShadow = true;
       g.add(stone);
 
-      // 路缘少量自然小卵石点缀
       for (const side of [-1, 1]) {
         if (rng() > 0.42) continue;
         const px = x + side * (sw / 2 + 0.14 + rng() * 0.1);
@@ -93,7 +92,7 @@ export class Courtyard {
     step2.castShadow = step2.receiveShadow = true;
     g.add(step2);
 
-    // 3. 低矮乡村干砌石矮墙（逐块独立平铺毛石纹理，位于庭院东南侧）
+    // 3. 低矮乡村干砌石矮墙（东南侧）
     const makeStoneBlockMat = (w: number, h: number) => {
       const m = this.mats.stoneBase.clone();
       for (const k of ['map', 'normalMap', 'roughnessMap'] as const) {
@@ -128,14 +127,13 @@ export class Courtyard {
     this.makeHydrangeaPot(7.1, 0.8, 8.95, 1.05, [0xf5f2ea, 0xe4e8de, 0xfbf9f2]);
     this.makeHydrangeaPot(7.85, 0.8, 9.28, 0.92, [0xf2efe6, 0xdce4da, 0xf8f5ee]);
 
-    // 4. 庭院树荫实木餐桌区（配 3 把统一风格手工实木乡村椅，彻底淘汰突兀黑皮椅！）
+    // 4. 庭院树荫实木餐桌区 + 西侧地中海紫藤玫瑰花架与围炉火盆（对标 44b30c36.jpeg）
     this.buildCourtyardTable(2.3, 8.2);
+    this.buildWisteriaPergolaFirepit(-7.2, 8.4, rng);
 
-    this.place('outdoor_table_chair_set_01', -4.8, 9.4, 0.85, 0.95, 0.4);
     this.place('wine_barrel_01', 6.8, 6.2, 0.4, 0.95, 0.45);
-    this.place('wooden_crate_01', -7.2, 6.8, 0.35, 0.88, 0.4);
+    this.place('wooden_crate_01', -7.2, 5.4, 0.35, 0.88, 0.4);
     this.place('wooden_bucket_01', 6.4, 7.0, 0, 0.88, 0.3);
-    this.place('wooden_ladder', -8.2, 8.6, -0.45, 0.95, 0.4);
     this.place('tree_stump_01', 9.8, 10.8, 0, 1.1, 0.4);
 
     // 5. 门廊两侧陶土花盆群 + 粉/白/蓝绣球
@@ -147,7 +145,7 @@ export class Courtyard {
     this.place('potted_plant_04', 5.5, 5.8, 0.6, 0.92, 0.35);
 
     // 6. 弧形锻铁落地灯柱吊灯 + 6 盏发光暖光庭院地灯
-    this.buildGardenHookLantern(-5.4, 7.2);
+    this.buildGardenHookLantern(-4.7, 6.9);
     const groundLanterns: Array<[number, number]> = [
       [-3.0, 9.8], [0.4, 9.95], [4.4, 9.6], [5.5, 6.8], [-4.8, 5.9], [6.6, 8.6],
     ];
@@ -155,9 +153,9 @@ export class Courtyard {
       this.buildGroundLantern(lx, this.terrain.groundAt(lx, lz) + 0.06, lz);
     }
 
-    // 7. 庭院野花境
+    // 7. 庭院野花与薰衣草花境
     const flowerBeds: Array<[number, number, number]> = [
-      [-5.1, 7.0, 1.1], [-5.5, 7.9, 1.2], [-4.4, 8.2, 1.0],
+      [-5.1, 6.4, 1.05], [-5.2, 10.4, 1.18], [-8.8, 10.6, 1.2], [-9.4, 7.6, 1.15],
       [-3.1, 10.2, 1.15], [-2.4, 11.0, 1.05], [0.8, 10.5, 1.1],
       [4.8, 9.8, 1.0], [5.8, 7.5, 1.0], [0.8, 5.55, 0.95], [1.8, 5.5, 0.9],
     ];
@@ -167,7 +165,7 @@ export class Courtyard {
 
     // 8. 庭院外围灌木
     const shrubs: Array<[string, number, number, number]> = [
-      ['shrub_02', -10.2, 3.5, 1.05], ['shrub_03', 10.4, 4.2, 0.9],
+      ['shrub_02', -10.4, 3.5, 1.05], ['shrub_03', 10.4, 4.2, 0.9],
       ['shrub_01', 11.8, 7.4, 1.1], ['shrub_04', -11.4, 8.8, 0.95],
       ['shrub_02', -12.6, 2.4, 1.15], ['shrub_01', 10.6, 11.8, 0.95],
     ];
@@ -180,13 +178,13 @@ export class Courtyard {
       g.add(inst);
     }
 
-    // 9. 窗台花盒（精准对齐 14m×10m 别墅各扇外窗下方）
+    // 9. 窗台花盒
     const boxMat = this.mats.woodDark;
     const boxes: Array<[number, number, number]> = [
-      [-4.4, 5.18, 0], [3.5, 5.18, 0],             // 南窗
-      [-3.5, -5.18, Math.PI],                      // 北大窗
-      [-7.18, -2.7, -Math.PI / 2], [-7.18, 2.7, -Math.PI / 2], // 西窗
-      [7.18, -2.5, Math.PI / 2], [7.18, 2.5, Math.PI / 2],     // 东窗
+      [-4.4, 5.18, 0], [3.5, 5.18, 0],
+      [-3.5, -5.18, Math.PI],
+      [-7.18, -2.7, -Math.PI / 2], [-7.18, 2.7, -Math.PI / 2],
+      [7.18, -2.5, Math.PI / 2], [7.18, 2.5, Math.PI / 2],
     ];
     for (const [x, z, ry] of boxes) {
       const fb = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.18, 0.2), boxMat);
@@ -215,7 +213,7 @@ export class Courtyard {
       }
     }
 
-    // 10. 乡村木栅栏（东西两侧往南延伸）
+    // 10. 乡村木栅栏
     const fenceMat = this.mats.woodDark;
     const post = new THREE.BoxGeometry(0.09, 0.85, 0.09);
     const rail = new THREE.BoxGeometry(2.4, 0.06, 0.04);
@@ -246,7 +244,185 @@ export class Courtyard {
     }
   }
 
-  /** 手工实木乡村温莎椅（统一做旧胡桃橡木色，与餐桌风格协调） */
+  /**
+   * 对标 44b30c36.jpeg：地中海原木紫藤玫瑰花架 + 弧形石灰岩石凳与亚麻软垫 + 黑色铸铁火盆围炉 + 不规则天然石板汀步
+   */
+  private buildWisteriaPergolaFirepit(cx: number, cz: number, rng: () => number) {
+    const gy = this.terrain.groundAt(cx, cz);
+    const p = new THREE.Group();
+    const limestoneMat = new THREE.MeshStandardMaterial({ color: 0xd9d1c2, roughness: 0.86 });
+    const stoneSlabMat = new THREE.MeshStandardMaterial({ color: 0xcfc7b6, roughness: 0.88 });
+
+    // 1. 圆形天然碎拼石板地坪 + 连接主露台的不规则石板汀步
+    const basePad = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.65, 0.08, 28), stoneSlabMat);
+    basePad.position.y = 0.04;
+    basePad.receiveShadow = true;
+    p.add(basePad);
+
+    const stepPts: Array<[number, number, number]> = [
+      [1.95, 0.15, 0.42], [2.45, -0.18, 0.36], [1.45, 1.55, 0.38], [2.15, 1.95, 0.34],
+    ];
+    for (const [sx, sz, rad] of stepPts) {
+      const slab = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 1.06, 0.055, 7), limestoneMat);
+      slab.scale.set(1.18, 1, 0.86);
+      slab.position.set(sx, 0.032, sz);
+      slab.rotation.y = rng() * Math.PI;
+      slab.receiveShadow = true;
+      p.add(slab);
+    }
+
+    // 2. 四柱原木花架（做旧橡木立柱 + 承重横梁 + 7 根顶部遮阳木椽）
+    const halfW = 1.85;
+    const halfD = 1.85;
+    const postH = 2.62;
+    for (const [px, pz] of [[-halfW, -halfD], [halfW, -halfD], [-halfW, halfD], [halfW, halfD]]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, postH, 0.14), this.mats.woodDark);
+      post.position.set(px, postH / 2, pz);
+      post.castShadow = post.receiveShadow = true;
+      p.add(post);
+      // 柱底石墩
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.24), limestoneMat);
+      plinth.position.set(px, 0.08, pz);
+      p.add(plinth);
+      this.colliders.push({ cx: cx + px, cz: cz + pz, hw: 0.16, hd: 0.16, rot: 0 });
+    }
+    for (const pz of [-halfD, halfD]) {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 0.65, 0.14, 0.12), this.mats.woodDark);
+      beam.position.set(0, postH + 0.04, pz);
+      beam.castShadow = true;
+      p.add(beam);
+    }
+    for (let i = -3; i <= 3; i++) {
+      const rafter = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.11, halfD * 2 + 0.68), this.mats.wood);
+      rafter.position.set(i * 0.62, postH + 0.15, 0);
+      rafter.castShadow = true;
+      p.add(rafter);
+    }
+
+    // 3. 棚顶真实 GLTF 攀援藤蔓（彻底告别卡通绿球！）+ 垂坠紫藤与玫瑰花簇
+    for (let i = 0; i < 10; i++) {
+      const ivyInst = this.assets.instance(i % 3 === 0 ? 'fern_02' : 'ivy');
+      if (!ivyInst) continue;
+      ivyInst.position.set((rng() - 0.5) * (halfW * 1.85), postH + 0.16, (rng() - 0.5) * (halfD * 1.85));
+      ivyInst.rotation.set(0, rng() * Math.PI * 2, 0);
+      ivyInst.scale.setScalar(0.95 + rng() * 0.45);
+      p.add(ivyInst);
+    }
+
+    const wisteriaCols = [0x9f84cc, 0xb89ee0, 0x8a6cb8];
+    const roseCols = [0xf2bfd0, 0xfcf6ea];
+    for (let i = 0; i < 18; i++) {
+      const rx = (rng() - 0.5) * (halfW * 2 + 0.1);
+      const rz = (rng() - 0.5) * (halfD * 2 + 0.1);
+      const dropLen = 0.28 + rng() * 0.28;
+      const raceme = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color: wisteriaCols[i % wisteriaCols.length], roughness: 0.78 });
+      for (let k = 0; k < 4; k++) {
+        const t = k / 3;
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.036 - t * 0.014, 6, 6), mat);
+        bead.position.set((rng() - 0.5) * 0.02, -t * dropLen, (rng() - 0.5) * 0.02);
+        raceme.add(bead);
+      }
+      raceme.position.set(rx, postH + 0.08, rz);
+      p.add(raceme);
+    }
+    for (let i = 0; i < 14; i++) {
+      const bloom = new THREE.Mesh(
+        new THREE.SphereGeometry(0.042, 6, 6),
+        new THREE.MeshStandardMaterial({ color: roseCols[i % roseCols.length], roughness: 0.76 }),
+      );
+      bloom.position.set((rng() - 0.5) * (halfW * 2), postH + 0.16, (rng() - 0.5) * (halfD * 2));
+      p.add(bloom);
+    }
+
+    // 4. 弧形地中海石灰岩石凳（沿西北弧线排布 + 暖燕麦色亚麻坐垫 + 抱枕）
+    const linenMat = getFabric('pergola-bench-linen', '#ebe2d0', { pattern: 'linen' });
+    const pillowCols = [0xd8b2bc, 0x9eb098, 0xe8dac2];
+    const segCount = 7;
+    for (let i = 0; i < segCount; i++) {
+      const ang = Math.PI * 0.78 + (i / (segCount - 1)) * (Math.PI * 0.82);
+      const rad = 1.48;
+      const bx = Math.cos(ang) * rad;
+      const bz = Math.sin(ang) * rad;
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.44, 0.52), limestoneMat);
+      seg.position.set(bx, 0.26, bz);
+      seg.rotation.y = -ang + Math.PI / 2;
+      seg.castShadow = seg.receiveShadow = true;
+      p.add(seg);
+
+      const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.08, 0.46), linenMat);
+      cushion.position.set(bx, 0.51, bz);
+      cushion.rotation.y = -ang + Math.PI / 2;
+      p.add(cushion);
+
+      if (i % 2 === 1) {
+        const pil = new THREE.Mesh(
+          new THREE.BoxGeometry(0.28, 0.26, 0.11),
+          new THREE.MeshStandardMaterial({ color: pillowCols[i % pillowCols.length], roughness: 0.9 }),
+        );
+        pil.position.set(bx - Math.cos(ang) * 0.12, 0.66, bz - Math.sin(ang) * 0.12);
+        pil.rotation.y = -ang + Math.PI / 2;
+        pil.rotation.x = -0.18;
+        p.add(pil);
+      }
+    }
+
+    // 5. 中心黑色铸铁围炉火盆 + 灼热木柴与暖橙火焰
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x242628, roughness: 0.52, metalness: 0.68 });
+    const bowl = new THREE.Mesh(
+      new THREE.SphereGeometry(0.54, 20, 12, 0, Math.PI * 2, Math.PI * 0.52, Math.PI * 0.48),
+      ironMat,
+    );
+    bowl.position.set(0, 0.48, 0);
+    bowl.castShadow = true;
+    p.add(bowl);
+
+    const bowlRim = new THREE.Mesh(new THREE.TorusGeometry(0.53, 0.032, 8, 24), ironMat);
+    bowlRim.rotation.x = Math.PI / 2;
+    bowlRim.position.set(0, 0.46, 0);
+    p.add(bowlRim);
+
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * Math.PI * 2;
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.26, 8), ironMat);
+      leg.position.set(Math.cos(a) * 0.34, 0.15, Math.sin(a) * 0.34);
+      p.add(leg);
+    }
+
+    // 炭床与交叉橡木柴火
+    const emberMat = new THREE.MeshStandardMaterial({
+      color: 0x3b1808, emissive: new THREE.Color(0xff5412), emissiveIntensity: 2.2, roughness: 0.85,
+    });
+    const embers = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.28, 0.09, 14), emberMat);
+    embers.position.set(0, 0.34, 0);
+    p.add(embers);
+
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI + 0.25;
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.48, 7), this.mats.woodDark);
+      log.position.set(Math.cos(a) * 0.08, 0.42, Math.sin(a) * 0.08);
+      log.rotation.set(Math.PI / 2 - 0.28, a, 0);
+      p.add(log);
+    }
+
+    const flameOuter = new THREE.Mesh(
+      new THREE.ConeGeometry(0.18, 0.42, 8),
+      new THREE.MeshBasicMaterial({ color: 0xff7b24, transparent: true, opacity: 0.85 }),
+    );
+    flameOuter.position.set(0, 0.62, 0);
+    const flameInner = new THREE.Mesh(
+      new THREE.ConeGeometry(0.09, 0.26, 7),
+      new THREE.MeshBasicMaterial({ color: 0xffe484, transparent: true, opacity: 0.92 }),
+    );
+    flameInner.position.set(0, 0.56, 0);
+    p.add(flameOuter, flameInner);
+
+    p.position.set(cx, gy, cz);
+    this.group.add(p);
+    this.colliders.push({ cx, cz, hw: 0.62, hd: 0.62, rot: 0 });
+  }
+
+  /** 手工实木乡村温莎椅 */
   private makeWoodenChair(x: number, y: number, z: number, rotY: number) {
     const ch = new THREE.Group();
     const seat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 0.44), this.mats.wood);
@@ -259,7 +435,6 @@ export class Courtyard {
       leg.castShadow = true;
       ch.add(leg);
     }
-    // 椅背立柱 + 顶横档 + 4 根细木竖条
     for (const sx of [-0.19, 0.19]) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.48, 8), this.mats.woodDark);
       post.position.set(sx, 0.69, -0.19);
@@ -361,7 +536,6 @@ export class Courtyard {
     this.group.add(tbl);
     this.colliders.push({ cx: x, cz: z, hw: 0.95, hd: 0.65, rot: 0.12 });
 
-    // 四周配套实木温莎椅
     this.makeWoodenChair(x - 1.0, y, z + 0.12, Math.PI * 0.52);
     this.makeWoodenChair(x + 1.02, y, z - 0.06, -Math.PI * 0.46);
     this.makeWoodenChair(x + 0.12, y, z - 0.82, 0.1);
@@ -484,46 +658,22 @@ export class Courtyard {
   }
 
   private makeWildflowerPatch(x: number, y: number, z: number, scale: number, rng: () => number) {
-    const patch = new THREE.Group();
-    const stemMat = new THREE.MeshStandardMaterial({ color: 0x456834, roughness: 0.92 });
-    const lavMat = new THREE.MeshStandardMaterial({ color: 0x7a68a8, roughness: 0.88 });
-    const pinkMat = new THREE.MeshStandardMaterial({ color: 0xe28ea6, roughness: 0.82 });
-    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xfbf9f2, roughness: 0.8 });
-    const centerMat = new THREE.MeshStandardMaterial({ color: 0xe6b640, roughness: 0.78 });
-
-    for (let i = 0; i < 12; i++) {
+    const choices = ['celandine_01', 'dandelion_01', 'blender_turf_patch', 'fern_02'];
+    for (let i = 0; i < 2; i++) {
+      const pick = choices[Math.floor(rng() * choices.length)];
+      const inst = this.assets.instance(pick);
+      if (!inst) continue;
+      inst.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) { m.castShadow = false; m.receiveShadow = true; }
+      });
       const a = rng() * Math.PI * 2;
-      const r = rng() * 0.48 * scale;
-      const px = Math.cos(a) * r;
-      const pz = Math.sin(a) * r;
-      const h = (0.28 + rng() * 0.26) * scale;
-
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.008, h, 5), stemMat);
-      stem.position.set(px, h / 2, pz);
-      stem.rotation.set((rng() - 0.5) * 0.25, 0, (rng() - 0.5) * 0.25);
-      patch.add(stem);
-
-      const kind = i % 3;
-      if (kind === 0) {
-        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.024 * scale, 0.14 * scale, 6), lavMat);
-        spike.position.set(px, h + 0.05 * scale, pz);
-        patch.add(spike);
-      } else {
-        const petal = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.055 * scale, 0.035 * scale, 0.015 * scale, 8),
-          kind === 1 ? pinkMat : whiteMat,
-        );
-        petal.position.set(px, h, pz);
-        petal.rotation.set((rng() - 0.5) * 0.3, rng() * 3, (rng() - 0.5) * 0.3);
-        patch.add(petal);
-        const core = new THREE.Mesh(new THREE.SphereGeometry(0.02 * scale, 6, 6), centerMat);
-        core.position.set(px, h + 0.012 * scale, pz);
-        patch.add(core);
-      }
+      const r = rng() * 0.42 * scale;
+      inst.position.set(x + Math.cos(a) * r, y - 0.02, z + Math.sin(a) * r);
+      inst.rotation.y = rng() * Math.PI * 2;
+      inst.scale.setScalar((0.75 + rng() * 0.45) * scale);
+      this.group.add(inst);
     }
-
-    patch.position.set(x, y, z);
-    this.group.add(patch);
   }
 
   private place(name: string, x: number, z: number, rotY: number, scale: number, collR?: number) {

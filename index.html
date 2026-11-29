@@ -7,8 +7,8 @@
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
-      width: 100%; height: 100%; overflow: hidden; background: #19211b;
-      font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+      width: 100%; height: 100%; overflow: hidden; background: #dce8ee;
+      font-family: "PingFang SC", "Noto Sans SC", -apple-system, "Helvetica Neue", sans-serif;
       -webkit-font-smoothing: antialiased;
       user-select: none;
     }
@@ -17,172 +17,277 @@
 
     #loading {
       position: fixed; inset: 0; z-index: 100;
-      background: radial-gradient(circle at 50% 42%, #293629 0%, #161d17 100%);
+      background: radial-gradient(circle at 50% 38%, #f9f7f2 0%, #dbe8e8 100%);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      color: #f4eee0; transition: opacity .6s ease; gap: 16px;
+      color: #2c4044; transition: opacity .6s ease; gap: 18px;
     }
-    #loading h1 { font-size: 30px; font-weight: 500; letter-spacing: 8px; }
-    #loadbar { width: 280px; height: 5px; background: rgba(255,255,255,.14); border-radius: 99px; overflow: hidden; }
-    #loadbar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #8ec48a, #e8c67c); transition: width .2s; }
-    #loadmsg { font-size: 12.5px; opacity: .78; letter-spacing: 1px; }
+    #loading h1 { font-size: 32px; font-weight: 600; letter-spacing: 14px; color: #2b4846; text-shadow: 0 2px 10px rgba(255, 255, 255, 0.9); }
+    #loadbar {
+      width: 280px; height: 8px; border-radius: 99px;
+      background: rgba(255, 255, 255, 0.65);
+      box-shadow: inset 0 2px 4px rgba(42, 68, 76, 0.16), 0 1px 0 rgba(255, 255, 255, 0.9);
+      overflow: hidden; padding: 1.5px;
+    }
+    #loadbar-fill { height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, #4ec4a2, #6ab6eb); transition: width .2s; }
+    #loadmsg { font-size: 12.5px; color: #4e686c; letter-spacing: 1.2px; }
 
-    /* 游戏级沉浸式 HUD 布局（四角分区，彻底零遮挡！） */
+    /* =====================================================================
+       开放世界轻拟物液态毛玻璃游戏 HUD（无限暖暖 / 开放世界罗盘条 + 拟物水晶玻璃）
+       ===================================================================== */
     #ui-root { position: fixed; inset: 0; z-index: 50; pointer-events: none; }
     #ui-root > * { pointer-events: auto; }
 
-    /* 左上角：游戏地标罗盘与当前区域卡片 */
-    .game-loc-card {
-      position: absolute; top: 16px; left: 18px;
-      display: flex; align-items: center; gap: 11px;
-      padding: 9px 16px 9px 12px; border-radius: 16px;
-      background: rgba(22, 29, 25, 0.62);
-      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(242, 224, 184, 0.24);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
-      color: #f8f3e8;
+    /* 0. 顶部中央：开放世界标志性动态毛玻璃方向罗盘条 + 区域铭牌 */
+    .ow-compass-wrap {
+      position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      pointer-events: none;
     }
-    .loc-emblem {
-      width: 34px; height: 34px; border-radius: 11px;
-      background: linear-gradient(135deg, rgba(102, 158, 108, 0.85), rgba(218, 174, 94, 0.85));
-      display: flex; align-items: center; justify-content: center;
-      box-shadow: inset 0 1px 2px rgba(255,255,255,0.4);
-      color: #fff; flex-shrink: 0;
+    .ow-compass-bar {
+      position: relative; width: 320px; height: 28px; border-radius: 14px; overflow: hidden;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(238, 246, 250, 0.36) 100%);
+      backdrop-filter: blur(20px) saturate(185%); -webkit-backdrop-filter: blur(20px) saturate(185%);
+      border: 1px solid rgba(255, 255, 255, 0.88);
+      box-shadow: 0 8px 22px rgba(24, 48, 62, 0.15), inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
+      mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
     }
-    .loc-emblem svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-    .loc-meta { display: flex; flex-direction: column; gap: 2px; }
-    .loc-title { font-size: 13.5px; font-weight: 600; letter-spacing: 1.2px; color: #fffaf0; }
-    .loc-sub { font-size: 11px; color: rgba(242, 232, 210, 0.78); letter-spacing: 0.4px; }
+    .ow-compass-track {
+      position: absolute; top: 0; left: 50%; height: 100%;
+      display: flex; align-items: center; will-change: transform;
+    }
+    .ow-compass-tick {
+      width: 44px; flex-shrink: 0; text-align: center;
+      font-size: 11px; font-weight: 800; color: #244046; letter-spacing: 0.6px;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+    }
+    .ow-compass-tick.minor { font-size: 9.5px; font-weight: 600; color: #4e6e74; }
+    .ow-compass-tick.north { color: #d67428; }
+    .ow-compass-needle {
+      position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+      width: 0; height: 0;
+      border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid #2aa884;
+      filter: drop-shadow(0 1px 2px rgba(24, 48, 62, 0.3));
+    }
+    .ow-zone-line {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 2px 12px; border-radius: 99px;
+      background: rgba(255, 255, 255, 0.52);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.82);
+      box-shadow: 0 4px 12px rgba(24, 48, 62, 0.10);
+    }
 
-    /* 右上角：紧凑游戏环境与建造控制集群 */
+    /* 1. 左上角：水晶球面反光雷达小地图 */
+    .game-map-wrap {
+      position: absolute; top: 14px; left: 16px;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+    }
+    .minimap-frame {
+      position: relative; width: 138px; height: 138px; border-radius: 50%;
+      padding: 6px; cursor: pointer;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.86) 0%, rgba(232, 240, 244, 0.62) 52%, rgba(202, 218, 224, 0.70) 100%);
+      backdrop-filter: blur(22px) saturate(185%); -webkit-backdrop-filter: blur(22px) saturate(185%);
+      border: 1.5px solid rgba(255, 255, 255, 0.92);
+      box-shadow:
+        0 12px 28px rgba(24, 48, 62, 0.20),
+        inset 0 2px 3px rgba(255, 255, 255, 0.98),
+        inset 0 -3px 6px rgba(118, 146, 160, 0.26);
+      transition: width .22s ease, height .22s ease, transform .18s ease;
+    }
+    .minimap-frame::before {
+      content: ""; position: absolute; inset: 6px; border-radius: 50%;
+      background: linear-gradient(148deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.10) 34%, rgba(255, 255, 255, 0) 56%);
+      box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.28);
+      pointer-events: none; z-index: 2;
+    }
+    .minimap-frame:hover { transform: scale(1.025); }
+    .minimap-frame.expanded { width: 220px; height: 220px; }
+    .minimap-canvas { display: block; width: 100%; height: 100%; border-radius: 50%; background: #2e4d38; }
+    .minimap-cardinal {
+      position: absolute; font-size: 9px; font-weight: 800; z-index: 3;
+      color: #ffffff; text-shadow: 0 1px 3px rgba(14, 30, 38, 0.85); pointer-events: none;
+    }
+    .minimap-cardinal.n { top: 8px; left: 50%; transform: translateX(-50%); color: #ffe78a; }
+    .minimap-cardinal.s { bottom: 8px; left: 50%; transform: translateX(-50%); }
+    .minimap-cardinal.w { left: 9px; top: 50%; transform: translateY(-50%); }
+    .minimap-cardinal.e { right: 9px; top: 50%; transform: translateY(-50%); }
+
+    .game-loc-card { display: none; }
+    .loc-ic { display: inline-flex; width: 14px; height: 14px; flex-shrink: 0; }
+    .loc-ic svg { width: 14px; height: 14px; }
+    .loc-sub { font-size: 11.5px; font-weight: 700; color: #1c343a; letter-spacing: 0.4px; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8); white-space: nowrap; }
+    .loc-fps {
+      font-size: 10px; font-weight: 700; color: #1f8a6e; font-variant-numeric: tabular-nums;
+      padding-left: 7px; border-left: 1px solid rgba(36, 62, 70, 0.18);
+    }
+
+    /* 2. 右上角：拟物立体水晶毛玻璃圆形功能键 */
     .game-env-stack {
       position: absolute; top: 16px; right: 18px;
-      display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
     }
-    .hud-cluster {
-      display: flex; align-items: center; gap: 3px;
-      padding: 4px 6px; border-radius: 999px;
-      background: rgba(22, 29, 25, 0.64);
-      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(242, 224, 184, 0.22);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    .gi-top-icons { display: flex; align-items: center; gap: 13px; }
+    .gi-circle-btn {
+      position: relative; width: 46px; height: 46px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      border: 1.5px solid rgba(255, 255, 255, 0.92);
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.78) 0%, rgba(236, 245, 248, 0.44) 65%, rgba(214, 228, 236, 0.56) 100%);
+      backdrop-filter: blur(20px) saturate(185%); -webkit-backdrop-filter: blur(20px) saturate(185%);
+      cursor: pointer;
+      box-shadow:
+        0 10px 24px rgba(24, 48, 62, 0.18),
+        inset 0 2px 2px rgba(255, 255, 255, 0.98),
+        inset 0 -3px 6px rgba(124, 152, 168, 0.26);
+      transition: all .18s cubic-bezier(.22, 1, .36, 1);
     }
-    .hud-sep {
-      width: 1px; height: 16px; margin: 0 4px;
-      background: rgba(242, 224, 184, 0.22); flex-shrink: 0;
+    .gi-circle-btn::before {
+      content: ""; position: absolute; top: 3px; left: 8px; right: 8px; height: 17px; border-radius: 50%;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0));
+      pointer-events: none;
     }
-    .hud-btn {
-      display: inline-flex; align-items: center; gap: 5px;
-      border: none; background: transparent; color: rgba(248, 243, 232, 0.88);
-      font-size: 12px; font-weight: 500; padding: 6px 10px;
-      border-radius: 999px; cursor: pointer; white-space: nowrap;
-      transition: all .16s ease;
+    .gi-circle-btn .hud-ic { width: 22px; height: 22px; position: relative; z-index: 1; }
+    .gi-circle-btn .hud-ic svg { width: 22px; height: 22px; }
+    .gi-circle-btn:hover { transform: translateY(-2px) scale(1.06); background: linear-gradient(155deg, rgba(255, 255, 255, 0.92), rgba(242, 250, 252, 0.68)); }
+    .gi-circle-btn:active { transform: translateY(1px) scale(0.96); }
+    .gi-circle-btn.active {
+      background: linear-gradient(145deg, rgba(226, 252, 242, 0.92), rgba(182, 236, 218, 0.78));
+      border-color: rgba(82, 196, 160, 0.92);
+      box-shadow: 0 0 0 3px rgba(72, 192, 156, 0.24), 0 10px 24px rgba(32, 108, 88, 0.20), inset 0 2px 2px #ffffff;
     }
-    .hud-ic { display: inline-flex; width: 14px; height: 14px; flex-shrink: 0; }
-    .hud-ic svg {
-      width: 14px; height: 14px; fill: none; stroke: currentColor;
-      stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+    .gi-keycap {
+      position: absolute; top: -3px; right: -3px; z-index: 2;
+      width: 17px; height: 17px; border-radius: 6px;
+      background: linear-gradient(180deg, #ffffff, #e6eff2);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 2px 5px rgba(24, 48, 62, 0.22), inset 0 -1px 2px rgba(120, 148, 162, 0.26);
+      color: #28464c; font-size: 9px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; pointer-events: none;
     }
-    .hud-btn:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
-    .hud-btn.active {
-      background: linear-gradient(135deg, #52845a, #3e6b46);
-      color: #fffdf7;
-      box-shadow: 0 2px 10px rgba(82, 132, 90, 0.45);
-    }
-    .hud-btn.sun-active {
-      background: linear-gradient(135deg, #d89f4e, #b87e34);
-      color: #fffdf7;
-      box-shadow: 0 2px 10px rgba(216, 159, 78, 0.45);
+    .gi-circle-label {
+      position: absolute; bottom: -19px; left: 50%; transform: translateX(-50%);
+      font-size: 10.5px; font-weight: 700; color: #ffffff; letter-spacing: 0.6px;
+      text-shadow: 0 1px 4px rgba(14, 30, 38, 0.88), 0 0 2px rgba(14, 30, 38, 0.65);
+      white-space: nowrap; pointer-events: none;
     }
 
-    /* 紧凑风力无级滑块与 5 种雨型二级子条 */
-    .wind-slider-wrap {
+    .gi-drawer {
+      display: none; flex-direction: column; align-items: flex-end; gap: 9px;
+      margin-top: 16px; padding: 13px 15px; border-radius: 20px;
+      background: linear-gradient(165deg, rgba(255, 255, 255, 0.74) 0%, rgba(242, 248, 251, 0.54) 100%);
+      backdrop-filter: blur(26px) saturate(190%); -webkit-backdrop-filter: blur(26px) saturate(190%);
+      border: 1.5px solid rgba(255, 255, 255, 0.90);
+      box-shadow: 0 18px 40px rgba(24, 48, 62, 0.18), inset 0 2px 2px #ffffff, inset 0 -3px 8px rgba(124, 152, 168, 0.18);
+      max-width: min(510px, calc(100vw - 36px));
+    }
+    .gi-drawer.open { display: flex; }
+    .gi-drawer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 7px; }
+    .gi-drawer-title {
+      width: 100%; display: flex; align-items: center; gap: 7px;
+      font-size: 12px; font-weight: 700; color: #24464a; letter-spacing: 0.8px;
+      padding-bottom: 6px; border-bottom: 1px solid rgba(36, 66, 74, 0.12);
+    }
+    .gi-drawer-title::before { content: ""; width: 7px; height: 7px; border-radius: 2px; transform: rotate(45deg); background: linear-gradient(135deg, #4cc4a0, #3aa0dc); }
+
+    .hud-btn {
       display: inline-flex; align-items: center; gap: 6px;
-      padding: 0 8px 0 6px; color: rgba(248, 243, 232, 0.88); font-size: 11.5px;
+      border: 1px solid rgba(255, 255, 255, 0.88);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(236, 244, 248, 0.62) 100%);
+      box-shadow: 0 3px 8px rgba(28, 52, 66, 0.10), inset 0 1.5px 1px #ffffff, inset 0 -2px 3px rgba(128, 154, 168, 0.18);
+      color: #223b40; font-size: 12px; font-weight: 600; padding: 6px 13px;
+      border-radius: 12px; cursor: pointer; white-space: nowrap; transition: all .15s ease;
     }
-    .wind-slider {
-      width: 68px; height: 4px; accent-color: #7eb884; cursor: pointer;
+    .hud-ic { display: inline-flex; width: 16px; height: 16px; flex-shrink: 0; align-items: center; justify-content: center; }
+    .hud-ic svg { width: 16px; height: 16px; display: block; }
+    .hud-btn:hover { background: linear-gradient(180deg, #ffffff, #edf6f8); transform: translateY(-1px); }
+    .hud-btn:active { transform: translateY(1px) scale(0.97); }
+    .hud-btn.active {
+      background: linear-gradient(180deg, #52c9a6 0%, #319e7e 100%);
+      color: #ffffff; border-color: rgba(255, 255, 255, 0.65);
+      box-shadow: 0 5px 14px rgba(45, 156, 124, 0.34), inset 0 1.5px 1px rgba(255, 255, 255, 0.55);
     }
+    .hud-btn.sun-active {
+      background: linear-gradient(180deg, #ffb854 0%, #e5872c 100%);
+      color: #ffffff; border-color: rgba(255, 255, 255, 0.68);
+    }
+
+    .wind-slider-wrap { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; color: #24464c; font-size: 11.5px; }
+    .wind-slider { width: 84px; height: 5px; accent-color: #3db896; cursor: pointer; }
     .rain-subbar {
-      display: none; align-items: center; gap: 4px;
-      padding: 4px 8px; border-radius: 999px;
-      background: rgba(22, 29, 25, 0.72);
-      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(242, 224, 184, 0.24);
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
+      display: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px;
+      padding-top: 8px; border-top: 1px solid rgba(36, 66, 74, 0.12); width: 100%;
     }
     .rain-subbar.open { display: flex; }
 
-    /* 底部居中：RPG / 开放世界快捷传送与动作栏 */
+    /* 彻底移除右侧任务栏 */
+    .gi-party-roster { display: none !important; }
+
+    /* 3. 底部中央：超轻量化无外框悬浮毛玻璃传送锚点条（告别厚重白底 Dock！） */
     .game-dock {
-      position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
-      display: flex; align-items: center; gap: 4px;
-      padding: 6px 10px; border-radius: 20px;
-      background: rgba(22, 29, 25, 0.68);
-      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(242, 224, 184, 0.24);
-      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.28);
-      max-width: calc(100vw - 28px); overflow-x: auto;
+      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 6px;
+      padding: 0; background: transparent; border: none; box-shadow: none;
+      max-width: calc(100vw - 24px); overflow-x: auto;
     }
     .dock-btn {
-      display: flex; flex-direction: column; align-items: center; gap: 3px;
-      border: none; background: transparent; color: rgba(246, 240, 226, 0.82);
-      font-size: 11px; font-weight: 500; padding: 6px 11px; min-width: 52px;
-      border-radius: 13px; cursor: pointer; white-space: nowrap;
-      transition: all .16s ease;
+      position: relative; display: inline-flex; flex-direction: row; align-items: center; gap: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.86);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.64) 0%, rgba(238, 246, 250, 0.42) 100%);
+      backdrop-filter: blur(18px) saturate(185%); -webkit-backdrop-filter: blur(18px) saturate(185%);
+      box-shadow: 0 6px 16px rgba(24, 48, 62, 0.14), inset 0 1.5px 1px rgba(255, 255, 255, 0.96), inset 0 -2px 3px rgba(122, 150, 166, 0.18);
+      color: #1e383e; font-size: 11.5px; font-weight: 700; padding: 6px 11px;
+      border-radius: 14px; cursor: pointer; white-space: nowrap; transition: all .16s cubic-bezier(.22, 1, .36, 1);
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.78);
     }
-    .dock-btn .hud-ic { width: 16px; height: 16px; }
+    .dock-btn .hud-ic { width: 16px; height: 16px; transition: transform .16s ease; }
     .dock-btn .hud-ic svg { width: 16px; height: 16px; }
-    .dock-btn:hover { background: rgba(255, 255, 255, 0.13); color: #fff; transform: translateY(-1px); }
+    .dock-btn:hover { background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(242, 250, 252, 0.68)); transform: translateY(-2px); }
+    .dock-btn:active { transform: translateY(1px) scale(0.96); }
     .dock-btn.active {
-      background: linear-gradient(145deg, rgba(102, 158, 108, 0.92), rgba(70, 114, 78, 0.92));
-      color: #fffdf8;
-      box-shadow: 0 4px 14px rgba(70, 114, 78, 0.45);
+      background: linear-gradient(180deg, #52c9a6 0%, #2f9c7c 100%);
+      color: #ffffff; border-color: rgba(255, 255, 255, 0.78);
+      text-shadow: 0 1px 2px rgba(16, 68, 54, 0.35);
+      box-shadow: 0 8px 18px rgba(42, 150, 118, 0.32), inset 0 1.5px 1px rgba(255, 255, 255, 0.62);
     }
 
-    /* 游戏对话与操作提示浮条（位于快捷栏正上方） */
+    /* 4. 轻盈悬浮毛玻璃互动提示 */
     .hint {
-      position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%);
-      color: #faf4e6; font-size: 12.5px; letter-spacing: 0.35px;
-      background: rgba(22, 29, 25, 0.72);
-      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(242, 224, 184, 0.26);
-      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.22);
-      padding: 7px 18px; border-radius: 999px; white-space: nowrap;
-      max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis;
+      position: absolute; bottom: 58px; left: 50%; transform: translateX(-50%);
+      display: inline-flex; align-items: center; gap: 8px;
+      color: #1c363c; font-size: 12px; font-weight: 600; letter-spacing: 0.3px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.64) 0%, rgba(242, 248, 252, 0.42) 100%);
+      backdrop-filter: blur(18px) saturate(185%); -webkit-backdrop-filter: blur(18px) saturate(185%);
+      border: 1px solid rgba(255, 255, 255, 0.86);
+      box-shadow: 0 6px 18px rgba(24, 48, 62, 0.12), inset 0 1.5px 1px rgba(255, 255, 255, 0.94);
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.78);
+      padding: 5px 16px; border-radius: 12px; white-space: nowrap;
+      max-width: calc(100vw - 36px); overflow: hidden; text-overflow: ellipsis;
+    }
+    .hint::before, .hint::after {
+      content: ""; width: 5px; height: 5px; border-radius: 1.5px; transform: rotate(45deg);
+      background: linear-gradient(135deg, #48c29e, #5caee6); flex-shrink: 0;
     }
 
-    /* 右上角可折叠建造装修抽屉 */
-    .build-drawer {
-      display: none; flex-wrap: wrap; justify-content: flex-end; gap: 4px;
-      padding: 7px 10px; border-radius: 16px;
-      background: rgba(22, 29, 25, 0.76);
-      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(242, 224, 184, 0.24);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.24);
-      max-width: min(520px, calc(100vw - 32px));
-    }
-    .build-drawer.open { display: flex; }
-
-    /* 家具目录弹窗 */
     .catalog-panel {
-      position: absolute; top: 158px; right: 18px;
-      background: rgba(22, 29, 25, 0.86);
-      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-      border: 1px solid rgba(242, 224, 184, 0.26);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
-      border-radius: 18px; padding: 14px 16px;
-      width: min(440px, calc(100vw - 36px)); max-height: 50vh; overflow-y: auto;
+      position: absolute; top: 196px; right: 18px;
+      background: linear-gradient(165deg, rgba(255, 255, 255, 0.80) 0%, rgba(242, 248, 252, 0.62) 100%);
+      backdrop-filter: blur(26px) saturate(190%); -webkit-backdrop-filter: blur(26px) saturate(190%);
+      border: 1.5px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 18px 42px rgba(24, 48, 62, 0.20), inset 0 2px 2px #ffffff;
+      border-radius: 20px; padding: 14px 16px;
+      width: min(440px, calc(100vw - 36px)); max-height: 46vh; overflow-y: auto; z-index: 60;
     }
-    .catalog-cat { color: #e8cf9a; font-size: 12px; font-weight: 600; margin: 10px 0 6px; letter-spacing: 0.6px; }
+    .catalog-cat { color: #1f765e; font-size: 12px; font-weight: 700; margin: 10px 0 6px; letter-spacing: 0.6px; }
     .catalog-cat:first-child { margin-top: 0; }
     .catalog-row { display: flex; flex-wrap: wrap; gap: 6px; }
     .catalog-item {
-      border: 1px solid rgba(242, 224, 184, 0.22); background: rgba(255, 255, 255, 0.08);
-      color: #f6f0e4; font-size: 12px; padding: 5px 11px; border-radius: 999px; cursor: pointer;
-      transition: all .15s;
+      border: 1px solid rgba(255, 255, 255, 0.90);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(236, 244, 248, 0.68));
+      box-shadow: 0 2px 6px rgba(24, 48, 62, 0.08), inset 0 1px 1px #ffffff;
+      color: #213a40; font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 10px; cursor: pointer; transition: all .15s;
     }
-    .catalog-item:hover { background: rgba(102, 158, 108, 0.3); border-color: rgba(140, 198, 144, 0.5); }
-    .catalog-item.picked { background: #52845a; color: #fff; border-color: #6ea676; }
+    .catalog-item:hover { background: #ffffff; transform: translateY(-1px); }
+    .catalog-item.picked { background: linear-gradient(180deg, #52c9a6, #319e7e); color: #ffffff; border-color: rgba(255, 255, 255, 0.65); }
   </style>
 </head>
 <body>
@@ -190,7 +295,7 @@
   <div id="loading">
     <h1>乡 筑</h1>
     <div id="loadbar"><div id="loadbar-fill"></div></div>
-    <div id="loadmsg">正在布置海滨乡间小镇…</div>
+    <div id="loadmsg">正在构建山城海滨开放世界…</div>
   </div>
   <div id="ui-root"></div>
   <script type="module" src="/src/main.ts"></script>

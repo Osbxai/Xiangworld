@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { coastalHeight, type Terrain } from './Terrain';
+import { coastalHeight, shoreOffset, type Terrain } from './Terrain';
 import type { MaterialSet } from './Materials';
 import type { Collider } from '../building/HouseBuilder';
 
 export const SEA_LEVEL = -0.62;
 
 /**
- * 写实波光粼粼海洋与海岸沙滩：
- * - 强化阳光下璀璨跃动的波光粼粼高光碎光（双频闪耀微波 + 菲涅尔天光反射 + 三层湿沙白沫潮汐）
- * - 写实海滨石砌灯塔：自然海岸礁石底座 + 带红白涂装肌理塔身 + 环绕铁艺观景廊台 + 玻璃灯室与夜晚旋转探照光束 + 守塔人石头小屋
- * - 沙滩配备可交互木质冲浪板（按 E 踏板出海冲浪）
+ * 写实波光粼粼海洋与地中海石砌渔港海岸：
+ * - 彻底移除卡通绿三角椰子树，全面改用写实海岸礁石群、石砌海堤观海长廊、原木渔港栈桥、
+ *   随海浪轻摇的木质白帆船与渔舟、经典条纹亚麻遮阳伞柚木躺椅、悬崖石砌灯塔与守塔人石屋
+ * - 强化菲涅尔天空反射、海底浅滩阳光焦散与碎金波光
  */
 export class Beach {
   group = new THREE.Group();
@@ -25,7 +25,7 @@ export class Beach {
     uWind: { value: number };
     uNight: { value: number };
   };
-  private palms: Array<{ obj: THREE.Object3D; phase: number }> = [];
+  private boats: Array<{ obj: THREE.Object3D; baseY: number; phase: number }> = [];
   private lighthouseGlow: THREE.MeshStandardMaterial | null = null;
   private lighthouseBeam: THREE.Group | null = null;
 
@@ -46,8 +46,7 @@ export class Beach {
       uNight: { value: 0.0 },
     };
 
-    // 高细分 3D 动态起伏海面网格（180×130 顶点真实涌浪起伏）
-    const seaGeo = new THREE.PlaneGeometry(720, 320, 180, 130);
+    const seaGeo = new THREE.PlaneGeometry(760, 340, 180, 130);
     seaGeo.rotateX(-Math.PI / 2);
     const seaMat = new THREE.ShaderMaterial({
       uniforms: this.seaUniforms,
@@ -111,10 +110,10 @@ export class Beach {
           float far = smoothstep(55.0, 260.0, camD);
           float L = mix(0.24, 1.0, uLight);
 
-          vec3 shallowCol = vec3(0.14, 0.54, 0.58);
-          vec3 midCol     = vec3(0.05, 0.32, 0.54);
-          vec3 deepCol    = vec3(0.025, 0.14, 0.34);
-          vec3 foamCol    = vec3(0.96, 0.98, 1.0) * (0.28 + 0.72 * uLight);
+          vec3 shallowCol = vec3(0.12, 0.50, 0.54);
+          vec3 midCol     = vec3(0.045, 0.29, 0.48);
+          vec3 deepCol    = vec3(0.022, 0.13, 0.30);
+          vec3 foamCol    = vec3(0.95, 0.97, 0.99) * (0.28 + 0.72 * uLight);
           vec3 skyMid     = mix(uSkyM, uSkyT, 0.45);
 
           vec4 acc = vec4(0.0);
@@ -129,11 +128,9 @@ export class Beach {
             vec3 wc = mix(shallowCol, midCol, smoothstep(0.02, 1.05, depth));
             wc = mix(wc, deepCol, smoothstep(1.05, 4.2, depth));
             wc *= 0.88 + 0.24 * n1;
-            // 浅水区清澈海底阳光焦散光斑
             float caustics = smoothstep(0.62, 0.92, n2 * 0.55 + n3 * 0.45) * smoothstep(1.8, 0.05, depth);
-            wc += vec3(0.18, 0.36, 0.34) * caustics * uLight;
+            wc += vec3(0.16, 0.34, 0.32) * caustics * uLight;
 
-            // 多尺度真实波浪法线（低频涌浪 + 中频碎浪 + 高频闪烁微涟漪）
             vec2 q = xz * vec2(0.95, 1.65);
             vec2 gr = vec2(
               vn(q * 0.52 + vec2(0.0, -t * 0.55)) - vn(q * 0.52 + vec2(1.7, t * 0.28)),
@@ -153,7 +150,6 @@ export class Beach {
             vec3 skyR = mix(uSkyM, uSkyT, pow(clamp(R.y * 1.4, 0.0, 1.0), 0.7));
             vec3 col = mix(wc * L, skyR * 0.92, clamp(fres * 0.76, 0.08, 0.78));
 
-            // 面向海岸观景方向的真实波光粼粼碎金星芒光路！
             vec3 sunRefDir = normalize(vec3(0.16, 0.32, 0.93));
             float specBroad = pow(max(dot(R, sunRefDir), 0.0), mix(48.0, 18.0, far));
             float specSharp = pow(max(dot(R, sunRefDir), 0.0), mix(260.0, 64.0, far));
@@ -171,7 +167,6 @@ export class Beach {
             over(acc, col, alpha);
           }
 
-          // 三道涌上沙滩的湿沙与蕾丝白沫潮汐浪
           float T = 6.4;
           float kNow = floor(t / T);
           for (int j = 2; j >= 0; j--) {
@@ -207,132 +202,221 @@ export class Beach {
 
           if (acc.a < 0.008) discard;
           vec3 rgb = acc.rgb / acc.a;
-          float fogFactor = smoothstep(90.0, 310.0, camD);
-          rgb = mix(rgb, uFog, fogFactor * 0.82);
+          float fogFactor = smoothstep(95.0, 320.0, camD);
+          rgb = mix(rgb, uFog, fogFactor * 0.80);
           gl_FragColor = vec4(rgb, acc.a);
         }`,
     });
 
     const sea = new THREE.Mesh(seaGeo, seaMat);
-    sea.position.set(0, SEA_LEVEL + 0.03, 196);
+    sea.position.set(0, SEA_LEVEL + 0.03, 206);
     sea.renderOrder = 2;
     g.add(sea);
 
-    // 原木海滨栈道与挑台
-    const boardLen = 17.5;
-    const boardwalk = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.14, boardLen), this.mats.wood);
-    boardwalk.position.set(0, 0.04, 31.5 + boardLen / 2);
-    boardwalk.rotation.x = 0.022;
+    // 1. 海滨石砌观海堤坝长廊（带石矮墙与铸铁系缆柱，衔接小镇与海滩）
+    this.buildSeawallPromenade();
+
+    // 2. 原木渔港栈桥与海上观景挑台
+    const boardLen = 22.0;
+    const boardwalk = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.16, boardLen), this.mats.wood);
+    boardwalk.position.set(0, 0.02, 31.5 + boardLen / 2);
+    boardwalk.rotation.x = 0.018;
     boardwalk.receiveShadow = boardwalk.castShadow = true;
     g.add(boardwalk);
 
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.16, 3.2), this.mats.wood);
-    deck.position.set(0, -0.22, 49.8);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.18, 4.2), this.mats.wood);
+    deck.position.set(0, -0.22, 54.5);
     deck.receiveShadow = deck.castShadow = true;
     g.add(deck);
 
-    const ropeMat = new THREE.MeshStandardMaterial({ color: 0xc8b288, roughness: 0.92 });
-    for (let z = 32.5; z <= 48.0; z += 3.1) {
-      const py = this.terrain.groundAt(0, z) + 0.02;
-      for (const sx of [-1.52, 1.52]) {
+    // 栈桥海底木桩 + 铸铁护栏麻绳
+    const ropeMat = new THREE.MeshStandardMaterial({ color: 0xc2aa80, roughness: 0.92 });
+    for (let z = 33.0; z <= 55.5; z += 3.2) {
+      const py = Math.max(-0.22, this.terrain.groundAt(0, z) + 0.02);
+      for (const sx of [-1.62, 1.62]) {
+        const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 2.2, 8), this.mats.woodDark);
+        piling.position.set(sx, py - 0.95, z);
+        g.add(piling);
         const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.92, 8), this.mats.woodDark);
         post.position.set(sx, py + 0.42, z);
         post.castShadow = true;
         g.add(post);
       }
-      if (z < 47.0) {
-        for (const sx of [-1.52, 1.52]) {
-          const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 3.1, 6), ropeMat);
+      if (z < 52.5) {
+        for (const sx of [-1.62, 1.62]) {
+          const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 3.2, 6), ropeMat);
           rope.rotation.x = Math.PI / 2;
-          rope.position.set(sx, py + 0.72, z + 1.55);
+          rope.position.set(sx, py + 0.72, z + 1.6);
           g.add(rope);
         }
       }
     }
 
-    const palmCoords: Array<[number, number, number, number]> = [
-      [-14.5, 43.0, 0.4, 1.08],
-      [-9.2, 45.2, 1.8, 0.96],
-      [-21.5, 44.5, 1.1, 1.05],
-      [10.8, 44.8, 2.4, 1.04],
-      [16.8, 42.5, 0.9, 1.12],
-      [23.0, 46.0, 2.0, 0.98],
-    ];
-    for (const [px, pz, ry, sc] of palmCoords) {
-      this.buildRealisticPalmTree(px, pz, ry, sc);
-    }
+    // 3. 写实海岸层叠礁石群（西湾与东岬角，彻底替代卡通塑料椰子树！）
+    this.buildCoastalRocks();
 
-    this.buildUmbrellaAndLounger(-5.8, 45.8, 0xd87a68);
-    this.buildUmbrellaAndLounger(6.4, 46.4, 0x4b8ca8);
-    this.buildUmbrellaAndLounger(13.8, 47.5, 0xddb45c);
+    // 4. 随海浪轻轻摇曳的木质白帆船与渔船
+    this.buildSailboat(-14.5, 62.0, 0.42, 1.08);
+    this.buildSailboat(18.5, 66.5, -0.58, 0.96);
+    this.buildFishingBoat(-4.8, 56.2, 0.25);
+
+    // 5. 低饱和度高级条纹亚麻遮阳伞与柚木躺椅 + 冲浪板
+    this.buildUmbrellaAndLounger(-9.2, 45.2, 0x9b5446);
+    this.buildUmbrellaAndLounger(8.4, 45.8, 0x456b82);
+    this.buildUmbrellaAndLounger(16.2, 46.5, 0xb89658);
     this.buildSurfboard(-3.6, 48.2, 0.42);
-    this.buildRealisticLighthouse(34, 48);
+
+    // 6. 海岸礁石岬角石砌灯塔与守塔人小屋
+    this.buildRealisticLighthouse(36, 49);
   }
 
-  private buildRealisticPalmTree(x: number, z: number, rotY: number, scale: number) {
-    const p = new THREE.Group();
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8a6d52, roughness: 0.92 });
-    const leafDark = new THREE.MeshStandardMaterial({ color: 0x3b7a30, roughness: 0.72, side: THREE.DoubleSide });
-    const leafBright = new THREE.MeshStandardMaterial({ color: 0x52963e, roughness: 0.68, side: THREE.DoubleSide });
-    const coconutMat = new THREE.MeshStandardMaterial({ color: 0x5a3e24, roughness: 0.85 });
+  /** 地中海石砌海堤观景长廊与铸铁系缆柱 */
+  private buildSeawallPromenade() {
+    const stoneWallMat = this.mats.stoneBase;
+    const capMat = new THREE.MeshStandardMaterial({ color: 0xd4ccbc, roughness: 0.84 });
 
-    let curY = 0, curX = 0;
-    for (let i = 0; i < 10; i++) {
-      const h = 0.62;
-      const rBot = 0.21 - i * 0.011;
-      const rTop = 0.195 - i * 0.011;
-      const seg = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 8), trunkMat);
-      seg.position.set(curX, curY + h / 2, 0);
-      const tilt = -0.04 - i * 0.018;
-      seg.rotation.z = tilt;
-      seg.castShadow = true;
-      p.add(seg);
-      curX += Math.sin(-tilt) * h;
-      curY += Math.cos(-tilt) * h * 0.95;
+    for (const [x0, x1] of [[-46, -2.6], [2.6, 36]]) {
+      const segs = Math.ceil((x1 - x0) / 4.2);
+      const sw = (x1 - x0) / segs;
+      for (let i = 0; i < segs; i++) {
+        const cx = x0 + sw * (i + 0.5);
+        const cz = 36.8 + shoreOffset(cx);
+        const gy = coastalHeight(cx, cz);
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.15, 0.82, 0.52), stoneWallMat);
+        wall.position.set(cx, gy + 0.28, cz);
+        wall.castShadow = wall.receiveShadow = true;
+        this.group.add(wall);
+
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.18, 0.1, 0.62), capMat);
+        cap.position.set(cx, gy + 0.72, cz);
+        this.group.add(cap);
+
+        if (i % 3 === 1) {
+          const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.36, 10), this.mats.wroughtIron);
+          bollard.position.set(cx, gy + 0.92, cz);
+          this.group.add(bollard);
+        }
+      }
     }
+  }
 
-    const crown = new THREE.Group();
-    crown.position.set(curX, curY, 0);
-    for (let c = 0; c < 3; c++) {
-      const ca = (c / 3) * Math.PI * 2;
-      const nut = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), coconutMat);
-      nut.position.set(Math.cos(ca) * 0.16, -0.14, Math.sin(ca) * 0.16);
-      crown.add(nut);
+  /** 写实海岸礁石堆（Poly Haven 实拍岩石 PBR 贴图 + 嶙峋岩面置换，彻底告别光滑灰球！） */
+  private buildCoastalRocks() {
+    const loader = new THREE.TextureLoader();
+    const mkRockMat = (tint: number, rough: number) => {
+      const diff = loader.load('assets/tex/rock_diff.jpg');
+      diff.colorSpace = THREE.SRGBColorSpace;
+      diff.wrapS = diff.wrapT = THREE.RepeatWrapping;
+      diff.repeat.set(2, 2);
+      const nor = loader.load('assets/tex/rock_nor.jpg');
+      nor.wrapS = nor.wrapT = THREE.RepeatWrapping;
+      nor.repeat.set(2, 2);
+      const rgh = loader.load('assets/tex/rock_rough.jpg');
+      rgh.wrapS = rgh.wrapT = THREE.RepeatWrapping;
+      rgh.repeat.set(2, 2);
+      return new THREE.MeshStandardMaterial({
+        map: diff, normalMap: nor, roughnessMap: rgh,
+        normalScale: new THREE.Vector2(1.2, 1.2),
+        color: tint, roughness: rough, metalness: 0.04,
+      });
+    };
+    const dryRock = mkRockMat(0xcac4b8, 0.90);
+    const wetRock = mkRockMat(0x7c7a74, 0.52);
+
+    const makeCraggyRockGeo = (r: number, seedVal: number) => {
+      const geo = new THREE.IcosahedronGeometry(r, 2);
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i);
+        const n = Math.sin(vx * 2.1 + seedVal) * Math.cos(vy * 2.4 - seedVal) * 0.22 + Math.sin(vz * 3.3 + vx * 1.7) * 0.14;
+        const k = 1.0 + n;
+        p.setXYZ(i, vx * k, vy * (0.58 + n * 0.35), vz * k);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    };
+
+    const clusters: Array<[number, number, number]> = [
+      [-26, 46, 1.35], [-34, 49, 1.8], [-44, 52, 2.2], [-54, 56, 2.8],
+      [25, 48, 1.25], [44, 53, 2.4], [55, 58, 3.0],
+      [-18, 52, 0.95], [22, 54, 1.05],
+    ];
+    let seed = 91;
+    const rng = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (const [cx, cz, sc] of clusters) {
+      const gy = coastalHeight(cx, cz);
+      const count = 4 + Math.floor(rng() * 3);
+      for (let i = 0; i < count; i++) {
+        const r = (0.75 + rng() * 1.05) * sc;
+        const rock = new THREE.Mesh(makeCraggyRockGeo(r, i * 1.7 + cx * 0.1), i % 2 === 0 ? dryRock : wetRock);
+        rock.scale.set(1.25 + rng() * 0.45, 0.72 + rng() * 0.35, 1.1 + rng() * 0.38);
+        rock.position.set(cx + (rng() - 0.5) * 3.8 * sc, gy + r * 0.22, cz + (rng() - 0.5) * 3.2 * sc);
+        rock.rotation.set((rng() - 0.5) * 0.25, rng() * Math.PI * 2, (rng() - 0.5) * 0.25);
+        rock.castShadow = rock.receiveShadow = true;
+        this.group.add(rock);
+      }
     }
+  }
 
-    const frondGeo = new THREE.PlaneGeometry(0.68, 2.75, 4, 10);
-    frondGeo.translate(0, 1.375, 0);
-    const fPos = frondGeo.attributes.position;
-    for (let i = 0; i < fPos.count; i++) {
-      const u = fPos.getX(i);
-      const v = fPos.getY(i) / 2.75;
-      const widthEnv = Math.sin(Math.pow(v, 0.72) * Math.PI);
-      const droop = -v * v * 1.15 + v * 0.45;
-      const fold = Math.abs(u) * 0.32;
-      fPos.setX(i, u * widthEnv);
-      fPos.setY(i, droop - fold);
-      fPos.setZ(i, v * 2.55);
-    }
-    frondGeo.computeVertexNormals();
+  /** 写实停泊木质白帆船 */
+  private buildSailboat(x: number, z: number, rotY: number, scale = 1) {
+    const b = new THREE.Group();
+    const hullMat = new THREE.MeshStandardMaterial({ color: 0xf0ebe0, roughness: 0.42 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x30485e, roughness: 0.45 });
+    const sailMat = new THREE.MeshStandardMaterial({ color: 0xf6f0e2, roughness: 0.84, side: THREE.DoubleSide });
 
-    for (let i = 0; i < 12; i++) {
-      const tier = i < 7 ? 0 : 1;
-      const a = (i / (tier === 0 ? 7 : 5)) * Math.PI * 2 + tier * 0.5;
-      const frond = new THREE.Mesh(frondGeo, i % 2 === 0 ? leafBright : leafDark);
-      frond.rotation.y = a;
-      frond.rotation.x = tier === 0 ? 0.18 : -0.22;
-      frond.scale.setScalar(tier === 0 ? 1.05 : 0.82);
-      crown.add(frond);
-    }
-    p.add(crown);
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.72, 4.4), hullMat);
+    hull.position.y = 0.22;
+    const bow = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.5, 4), hullMat);
+    bow.rotation.x = Math.PI / 2;
+    bow.rotation.y = Math.PI / 4;
+    bow.scale.set(1.0, 1.0, 0.52);
+    bow.position.set(0, 0.22, 2.95);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.60, 0.14, 4.42), trimMat);
+    stripe.position.y = 0.42;
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.08, 4.1), this.mats.wood);
+    deck.position.y = 0.58;
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.52, 1.65), hullMat);
+    cabin.position.set(0, 0.85, -0.35);
 
-    const gy = coastalHeight(x, z);
-    p.position.set(x, gy - 0.08, z);
-    p.rotation.y = rotY;
-    p.scale.setScalar(scale);
-    this.group.add(p);
-    this.palms.push({ obj: crown, phase: x * 0.3 + z * 0.2 });
-    this.colliders.push({ cx: x, cz: z, hw: 0.35, hd: 0.35, rot: 0 });
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 5.2, 8), this.mats.woodDark);
+    mast.position.set(0, 3.1, 0.25);
+    const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 2.5, 6), this.mats.woodDark);
+    boom.rotation.x = Math.PI / 2;
+    boom.position.set(0, 1.42, -0.95);
+
+    const mainSail = new THREE.Shape([
+      new THREE.Vector2(0, 0), new THREE.Vector2(2.35, 0.1), new THREE.Vector2(0, 4.1),
+    ]);
+    const sailMesh = new THREE.Mesh(new THREE.ShapeGeometry(mainSail), sailMat);
+    sailMesh.rotation.y = Math.PI / 2;
+    sailMesh.position.set(0.03, 1.48, 0.22);
+
+    b.add(hull, bow, stripe, deck, cabin, mast, boom, sailMesh);
+    b.position.set(x, SEA_LEVEL - 0.04, z);
+    b.rotation.y = rotY;
+    b.scale.setScalar(scale);
+    this.group.add(b);
+    this.boats.push({ obj: b, baseY: SEA_LEVEL - 0.04, phase: x * 0.23 + z * 0.11 });
+  }
+
+  /** 靠岸木质小渔船 */
+  private buildFishingBoat(x: number, z: number, rotY: number) {
+    const b = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.52, 3.1), this.mats.woodDark);
+    hull.position.y = 0.16;
+    const bench1 = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.06, 0.34), this.mats.wood);
+    bench1.position.set(0, 0.36, 0.45);
+    const bench2 = bench1.clone();
+    bench2.position.z = -0.55;
+    b.add(hull, bench1, bench2);
+    b.position.set(x, SEA_LEVEL - 0.02, z);
+    b.rotation.y = rotY;
+    this.group.add(b);
+    this.boats.push({ obj: b, baseY: SEA_LEVEL - 0.02, phase: x * 0.31 });
   }
 
   private buildUmbrellaAndLounger(x: number, z: number, colorHex: number) {
@@ -343,7 +427,7 @@ export class Beach {
     pole.castShadow = true;
     const canopy = new THREE.Mesh(
       new THREE.ConeGeometry(1.5, 0.48, 12),
-      new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.82, side: THREE.DoubleSide }),
+      new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.85, side: THREE.DoubleSide }),
     );
     canopy.position.y = 2.28;
     canopy.castShadow = true;
@@ -354,10 +438,10 @@ export class Beach {
     frame.castShadow = true;
     const pad = new THREE.Mesh(
       new THREE.BoxGeometry(0.7, 0.08, 1.78),
-      new THREE.MeshStandardMaterial({ color: 0xf7f2e6, roughness: 0.88 }),
+      new THREE.MeshStandardMaterial({ color: 0xf4eee2, roughness: 0.88 }),
     );
     pad.position.set(1.15, 0.41, 0.2);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.56, 0.08), new THREE.MeshStandardMaterial({ color: 0xf7f2e6, roughness: 0.88 }));
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.56, 0.08), new THREE.MeshStandardMaterial({ color: 0xf4eee2, roughness: 0.88 }));
     back.position.set(1.15, 0.62, -0.58);
     back.rotation.x = -0.55;
     g.add(frame, pad, back);
@@ -380,28 +464,25 @@ export class Beach {
     this.group.add(board);
   }
 
-  /** 写实海滨石砌灯塔：自然礁石堆基座 + 真实灰泥肌理红白塔身 + 铁艺环绕观景台 + 玻璃灯室旋转光束 + 守塔人小屋 */
   private buildRealisticLighthouse(x: number, z: number) {
     const gy = coastalHeight(x, z);
     const g = new THREE.Group();
     const plasterW = this.mats.plaster.clone();
     plasterW.color.setHex(0xf4efe4);
     const plasterR = this.mats.plaster.clone();
-    plasterR.color.setHex(0xa84336);
-    const copper = new THREE.MeshStandardMaterial({ color: 0x486e64, roughness: 0.45, metalness: 0.55 });
+    plasterR.color.setHex(0x9b3e33);
+    const copper = new THREE.MeshStandardMaterial({ color: 0x45685e, roughness: 0.45, metalness: 0.55 });
     const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xeaf6fa, roughness: 0.08, transparent: true, opacity: 0.48, clearcoat: 1.0 });
 
-    // 1. 自然海岸礁石岬角基座
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2;
-      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.6 + (i % 3) * 0.45, 1), this.mats.stoneBase);
-      rock.scale.set(1.25, 0.65, 1.15);
-      rock.position.set(Math.cos(a) * 2.1, 0.45, Math.sin(a) * 2.1);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7 + (i % 3) * 0.5, 1), this.mats.stoneBase);
+      rock.scale.set(1.3, 0.65, 1.2);
+      rock.position.set(Math.cos(a) * 2.2, 0.45, Math.sin(a) * 2.2);
       rock.rotation.set(i * 0.3, a, i * 0.2);
       g.add(rock);
     }
 
-    // 2. 八角厚石砌底座 + 真实灰泥红白塔身 + 黑色小窗
     const base = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.75, 2.4, 8), this.mats.stoneBase);
     base.position.y = 1.2;
     g.add(base);
@@ -414,13 +495,11 @@ export class Beach {
       seg.position.y = 3.45 + i * 2.12;
       seg.castShadow = true;
       g.add(seg);
-      // 塔身深嵌小石窗
       const win = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.48, 0.12), this.mats.woodDark);
       win.position.set(0, 3.45 + i * 2.12, 1.56 - i * 0.13);
       g.add(win);
     }
 
-    // 3. 环绕式铁艺观景廊台与细护栏
     const galleryY = 13.05;
     const gallery = new THREE.Mesh(new THREE.CylinderGeometry(1.52, 1.35, 0.24, 20), this.mats.stoneBase);
     gallery.position.y = galleryY;
@@ -435,7 +514,6 @@ export class Beach {
       g.add(post);
     }
 
-    // 4. 玻璃灯室 + 发光菲涅尔透镜 + 旋转光束 + 铜绿穹顶
     const lanternGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 1.55, 16), glassMat);
     lanternGlass.position.y = galleryY + 0.92;
     const glowMat = new THREE.MeshStandardMaterial({
@@ -451,7 +529,6 @@ export class Beach {
     spire.position.y = galleryY + 2.55;
     g.add(lanternGlass, lens, dome, spire);
 
-    // 旋转柔和体积探照光束（黄昏与夜晚照耀海面）
     const beamGroup = new THREE.Group();
     beamGroup.position.y = galleryY + 0.95;
     const beamMat = new THREE.MeshBasicMaterial({
@@ -466,7 +543,6 @@ export class Beach {
     this.lighthouseBeam = beamGroup;
     g.add(beamGroup);
 
-    // 5. 附建守塔人石头小屋
     const cottage = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.5, 2.8), plasterW);
     cottage.position.set(-3.1, 1.6, 0.4);
     const cotRoof = new THREE.Mesh(new THREE.ConeGeometry(2.8, 1.4, 4), this.mats.roofTile);
@@ -511,8 +587,10 @@ export class Beach {
       u.uFog.value.set('#0f182a');
     }
 
-    for (const p of this.palms) {
-      p.obj.rotation.z = Math.sin(elapsed * (1.2 + wind) + p.phase) * (0.04 + wind * 0.08);
+    for (const b of this.boats) {
+      b.obj.position.y = b.baseY + Math.sin(elapsed * 1.45 + b.phase) * (0.07 + wind * 0.06);
+      b.obj.rotation.z = Math.sin(elapsed * 1.15 + b.phase) * (0.045 + wind * 0.04);
+      b.obj.rotation.x = Math.cos(elapsed * 0.95 + b.phase) * (0.03 + wind * 0.03);
     }
     if (this.lighthouseGlow) {
       this.lighthouseGlow.emissiveIntensity = preset === 'night' ? 3.8 : preset === 'dusk' ? 2.6 : 1.1;
